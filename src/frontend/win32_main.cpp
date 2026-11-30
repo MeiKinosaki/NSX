@@ -162,6 +162,8 @@ bool ContainsInsensitive(const std::wstring& value, const std::wstring& query) {
         [](wchar_t a, wchar_t b) { return towlower(a) == towlower(b); }) != value.end();
 }
 
+std::wstring FormatFileSize(ULARGE_INTEGER size);
+
 void AddGameFile(const std::filesystem::directory_entry& entry) {
     const auto path = entry.path();
     const std::wstring fullPath = path.wstring();
