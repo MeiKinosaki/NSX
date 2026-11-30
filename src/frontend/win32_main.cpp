@@ -5,13 +5,15 @@
 #include <windows.h>
 #include <commctrl.h>
 #include <shobjidl.h>
+#include <shlobj.h>
+#include <shellapi.h>
 #include <string>
 #include <vector>
 #include <filesystem>
-#include <cwctype>
 #include <system_error>
 #include <fstream>
-#include <shlobj.h>
+#include <cwctype>
+#include <iterator>
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "ole32.lib")
@@ -19,24 +21,28 @@
 
 namespace {
 constexpr wchar_t kClassName[] = L"NSXMainWindow";
-constexpr int ID_FILE_ADD_FOLDER = 1001;
-constexpr int ID_FILE_REFRESH = 1002;
-constexpr int ID_FILE_EXIT = 1003;
-constexpr int ID_EMU_START = 1101;
-constexpr int ID_EMU_PAUSE = 1102;
-constexpr int ID_EMU_STOP = 1103;
-constexpr int ID_VIEW_STATUS = 1201;
-constexpr int ID_VIEW_TOOLBAR = 1202;
-constexpr int ID_OPTIONS_GENERAL = 1301;
-constexpr int ID_OPTIONS_GRAPHICS = 1302;
-constexpr int ID_OPTIONS_AUDIO = 1303;
-constexpr int ID_OPTIONS_CONTROLS = 1304;
-constexpr int ID_TOOLS_LOGS = 1401;
-constexpr int ID_TOOLS_SAVES = 1402;
-constexpr int ID_HELP_GUIDE = 1501;
-constexpr int ID_HELP_ABOUT = 1502;
-constexpr int IDC_LIBRARY = 2001;
-constexpr int IDC_STATUS = 2002;\nconstexpr UINT ID_GAME_START = 3001;\nconstexpr UINT ID_GAME_FAVORITE = 3002;\nconstexpr UINT ID_GAME_OPEN_LOCATION = 3003;\nconstexpr UINT ID_GAME_PROPERTIES = 3004;
+constexpr UINT ID_FILE_ADD_FOLDER = 1001;
+constexpr UINT ID_FILE_REFRESH = 1002;
+constexpr UINT ID_FILE_EXIT = 1003;
+constexpr UINT ID_EMU_START = 1101;
+constexpr UINT ID_EMU_PAUSE = 1102;
+constexpr UINT ID_EMU_STOP = 1103;
+constexpr UINT ID_VIEW_STATUS = 1201;
+constexpr UINT ID_VIEW_TOOLBAR = 1202;
+constexpr UINT ID_OPTIONS_GENERAL = 1301;
+constexpr UINT ID_OPTIONS_GRAPHICS = 1302;
+constexpr UINT ID_OPTIONS_AUDIO = 1303;
+constexpr UINT ID_OPTIONS_CONTROLS = 1304;
+constexpr UINT ID_TOOLS_LOGS = 1401;
+constexpr UINT ID_TOOLS_SAVES = 1402;
+constexpr UINT ID_HELP_GUIDE = 1501;
+constexpr UINT ID_HELP_ABOUT = 1502;
+constexpr UINT IDC_LIBRARY = 2001;
+constexpr UINT IDC_STATUS = 2002;
+constexpr UINT ID_GAME_START = 3001;
+constexpr UINT ID_GAME_FAVORITE = 3002;
+constexpr UINT ID_GAME_OPEN_LOCATION = 3003;
+constexpr UINT ID_GAME_PROPERTIES = 3004;
 
 HWND g_mainWindow = nullptr;
 HWND g_library = nullptr;
@@ -45,14 +51,17 @@ HWND g_toolbar = nullptr;
 bool g_showStatus = true;
 bool g_showToolbar = true;
 std::vector<std::wstring> g_gameFolders;
-std::size_t g_detectedFiles = 0;\nstd::vector<std::wstring> g_favorites;
+std::vector<std::wstring> g_favorites;
+std::size_t g_detectedFiles = 0;
 
-void SetStatus(const std::wstring& message);
-void ScanFolder(const std::wstring& folder);
+void SetStatus(const std::wstring& message) {
+    if (g_status) SendMessageW(g_status, SB_SETTEXTW, 0, reinterpret_cast<LPARAM>(message.c_str()));
+}
 
 std::filesystem::path SettingsDirectory() {
     PWSTR appData = nullptr;
-    if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_CREATE, nullptr, &appData)) || !appData) return {};
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_CREATE, nullptr, &appData)) || !appData)
+        return {};
     std::filesystem::path dir = std::filesystem::path(appData) / L"NSX";
     CoTaskMemFree(appData);
     std::error_code ec;
@@ -68,7 +77,7 @@ void SaveLibraryFolders() {
     for (const auto& folder : g_gameFolders) file << folder << L'\n';
 }
 
-std::filesystem::path FavoritesConfigPath() {\n    const auto dir = SettingsDirectory();\n    return dir.empty() ? std::filesystem::path{} : dir / L"favorites.txt";\n}\n\nvoid SaveFavorites() {\n    const auto path = FavoritesConfigPath();\n    if (path.empty()) return;\n    std::wofstream file(path, std::ios::trunc);\n    if (!file) return;\n    for (const auto& item : g_favorites) file << item << L'\n';\n}\n\nvoid LoadFavorites() {\n    const auto path = FavoritesConfigPath();\n    if (path.empty()) return;\n    std::wifstream file(path);\n    std::wstring item;\n    while (std::getline(file, item)) if (!item.empty()) g_favorites.push_back(item);\n}\n\nbool IsFavorite(const std::wstring& path) {\n    for (const auto& item : g_favorites) if (_wcsicmp(item.c_str(), path.c_str()) == 0) return true;\n    return false;\n}\n\nvoid ToggleFavorite(const std::wstring& path) {\n    auto it = g_favorites.begin();\n    for (; it != g_favorites.end(); ++it) if (_wcsicmp(it->c_str(), path.c_str()) == 0) break;\n    if (it == g_favorites.end()) g_favorites.push_back(path); else g_favorites.erase(it);\n    SaveFavorites();\n    SetStatus(IsFavorite(path) ? L"Jogo adicionado aos favoritos." : L"Jogo removido dos favoritos.");\n}\n\nvoid LoadLibraryFolders() {
+void LoadLibraryFolders() {
     const auto dir = SettingsDirectory();
     if (dir.empty()) return;
     std::wifstream file(dir / L"library_folders.txt");
@@ -76,31 +85,56 @@ std::filesystem::path FavoritesConfigPath() {\n    const auto dir = SettingsDire
     while (std::getline(file, folder)) {
         if (folder.empty()) continue;
         std::error_code ec;
-        if (std::filesystem::is_directory(folder, ec) && !ec) {
-            bool duplicate = false;
-            for (const auto& current : g_gameFolders) if (_wcsicmp(current.c_str(), folder.c_str()) == 0) duplicate = true;
-            if (!duplicate) g_gameFolders.push_back(folder);
-        }
+        if (!std::filesystem::is_directory(folder, ec) || ec) continue;
+        bool duplicate = false;
+        for (const auto& current : g_gameFolders)
+            if (_wcsicmp(current.c_str(), folder.c_str()) == 0) duplicate = true;
+        if (!duplicate) g_gameFolders.push_back(folder);
     }
 }
 
-void RefreshLibrary() {
-    if (!g_library) return;
-    ListView_DeleteAllItems(g_library);
-    g_detectedFiles = 0;
-    for (const auto& folder : g_gameFolders) ScanFolder(folder);
-    if (g_detectedFiles == 0) {
-        LVITEMW empty{}; empty.mask = LVIF_TEXT; empty.iItem = 0;
-        empty.pszText = const_cast<wchar_t*>(L"Nenhum arquivo de jogo reconhecido");
-        const int row = ListView_InsertItem(g_library, &empty);
-        if (row >= 0) {
-            ListView_SetItemText(g_library, row, 1, const_cast<wchar_t*>(L"—"));
-            ListView_SetItemText(g_library, row, 2, const_cast<wchar_t*>(L"Adicione uma pasta com arquivos NSP, XCI, NCA, NRO, NSZ ou XCZ"));
-        }
-    }
-    SetStatus(L"Biblioteca atualizada: " + std::to_wstring(g_detectedFiles) + L" arquivo(s) reconhecido(s) em " + std::to_wstring(g_gameFolders.size()) + L" pasta(s). O carregador ainda não está implementado.");
+std::filesystem::path FavoritesConfigPath() {
+    const auto dir = SettingsDirectory();
+    return dir.empty() ? std::filesystem::path{} : dir / L"favorites.txt";
 }
 
+void SaveFavorites() {
+    const auto path = FavoritesConfigPath();
+    if (path.empty()) return;
+    std::wofstream file(path, std::ios::trunc);
+    if (!file) return;
+    for (const auto& item : g_favorites) file << item << L'\n';
+}
+
+void LoadFavorites() {
+    const auto path = FavoritesConfigPath();
+    if (path.empty()) return;
+    std::wifstream file(path);
+    std::wstring item;
+    while (std::getline(file, item)) {
+        if (item.empty()) continue;
+        bool duplicate = false;
+        for (const auto& current : g_favorites)
+            if (_wcsicmp(current.c_str(), item.c_str()) == 0) duplicate = true;
+        if (!duplicate) g_favorites.push_back(item);
+    }
+}
+
+bool IsFavorite(const std::wstring& path) {
+    for (const auto& item : g_favorites)
+        if (_wcsicmp(item.c_str(), path.c_str()) == 0) return true;
+    return false;
+}
+
+void ToggleFavorite(const std::wstring& path) {
+    auto it = g_favorites.begin();
+    for (; it != g_favorites.end(); ++it)
+        if (_wcsicmp(it->c_str(), path.c_str()) == 0) break;
+    if (it == g_favorites.end()) g_favorites.push_back(path);
+    else g_favorites.erase(it);
+    SaveFavorites();
+    SetStatus(IsFavorite(path) ? L"Jogo adicionado aos favoritos." : L"Jogo removido dos favoritos.");
+}
 
 std::wstring UpperExtension(const std::filesystem::path& path) {
     std::wstring ext = path.extension().wstring();
@@ -110,7 +144,8 @@ std::wstring UpperExtension(const std::filesystem::path& path) {
 
 bool IsRecognizedContent(const std::filesystem::path& path) {
     const auto ext = UpperExtension(path);
-    return ext == L".NSP" || ext == L".XCI" || ext == L".NCA" || ext == L".NRO" || ext == L".NSZ" || ext == L".XCZ";
+    return ext == L".NSP" || ext == L".XCI" || ext == L".NCA" ||
+           ext == L".NRO" || ext == L".NSZ" || ext == L".XCZ";
 }
 
 void AddGameFile(const std::filesystem::directory_entry& entry) {
@@ -132,28 +167,46 @@ void AddGameFile(const std::filesystem::directory_entry& entry) {
 
 void ScanFolder(const std::wstring& folder) {
     std::error_code ec;
-    const std::filesystem::recursive_directory_iterator end;
     std::filesystem::recursive_directory_iterator it(
         std::filesystem::path(folder),
         std::filesystem::directory_options::skip_permission_denied, ec);
+    const std::filesystem::recursive_directory_iterator end;
     while (!ec && it != end) {
         const auto entry = *it;
         std::error_code itemError;
-        if (entry.is_regular_file(itemError) && !itemError && IsRecognizedContent(entry.path())) {
+        if (entry.is_regular_file(itemError) && !itemError && IsRecognizedContent(entry.path()))
             AddGameFile(entry);
-        }
         it.increment(ec);
     }
 }
 
-void SetStatus(const std::wstring& message) {
-    if (g_status) SendMessageW(g_status, SB_SETTEXTW, 0, reinterpret_cast<LPARAM>(message.c_str()));
+void RefreshLibrary() {
+    if (!g_library) return;
+    ListView_DeleteAllItems(g_library);
+    g_detectedFiles = 0;
+    for (const auto& folder : g_gameFolders) ScanFolder(folder);
+    if (g_detectedFiles == 0) {
+        LVITEMW empty{};
+        empty.mask = LVIF_TEXT;
+        empty.iItem = 0;
+        empty.pszText = const_cast<wchar_t*>(L"Nenhum arquivo de jogo reconhecido");
+        const int row = ListView_InsertItem(g_library, &empty);
+        if (row >= 0) {
+            ListView_SetItemText(g_library, row, 1, const_cast<wchar_t*>(L"—"));
+            ListView_SetItemText(g_library, row, 2, const_cast<wchar_t*>(L"Adicione uma pasta com arquivos NSP, XCI, NCA, NRO, NSZ ou XCZ"));
+        }
+    }
+    SetStatus(L"Biblioteca atualizada: " + std::to_wstring(g_detectedFiles) +
+        L" arquivo(s) reconhecido(s) em " + std::to_wstring(g_gameFolders.size()) +
+        L" pasta(s). O carregador ainda não está implementado.");
 }
 
 void AddFolderToLibrary(const std::wstring& folder) {
-    if (!g_library) return;
     for (const auto& existing : g_gameFolders) {
-        if (_wcsicmp(existing.c_str(), folder.c_str()) == 0) { SetStatus(L"Esta pasta já está na biblioteca."); return; }
+        if (_wcsicmp(existing.c_str(), folder.c_str()) == 0) {
+            SetStatus(L"Esta pasta já está na biblioteca.");
+            return;
+        }
     }
     g_gameFolders.push_back(folder);
     SaveLibraryFolders();
@@ -168,7 +221,6 @@ void ChooseGameFolder(HWND owner) {
         MessageBoxW(owner, L"Não foi possível abrir o seletor de pastas.", L"NSX", MB_ICONERROR);
         return;
     }
-
     DWORD options = 0;
     dialog->GetOptions(&options);
     dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
@@ -237,13 +289,46 @@ void ShowPlannedFeature(const wchar_t* feature) {
     MessageBoxW(g_mainWindow, message.c_str(), L"NSX — recurso planejado", MB_ICONINFORMATION);
 }
 
-void ShowGameContextMenu(HWND window, int x, int y) {\n    const int selected = ListView_GetNextItem(g_library, -1, LVNI_SELECTED);\n    if (selected < 0) return;\n    wchar_t path[MAX_PATH * 4] = {};\n    ListView_GetItemText(g_library, selected, 2, path, static_cast<int>(std::size(path)));\n    if (!path[0]) return;\n    const bool favorite = IsFavorite(path);\n    HMENU menu = CreatePopupMenu();\n    AppendMenuW(menu, MF_STRING, ID_GAME_START, L"Iniciar");\n    AppendMenuW(menu, MF_STRING, ID_GAME_FAVORITE, favorite ? L"Remover dos favoritos" : L"Adicionar aos favoritos");\n    AppendMenuW(menu, MF_STRING, ID_GAME_OPEN_LOCATION, L"Abrir localização do arquivo");\n    AppendMenuW(menu, MF_STRING, ID_GAME_PROPERTIES, L"Propriedades");\n    SetForegroundWindow(window);\n    const UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);\n    DestroyMenu(menu);\n    if (command == ID_GAME_START) ShowPlannedFeature(L"Iniciar jogo");\n    else if (command == ID_GAME_FAVORITE) ToggleFavorite(path);\n    else if (command == ID_GAME_OPEN_LOCATION) {\n        std::wstring args = L"/select,\\\"" + std::wstring(path) + L"\\\"";\n        ShellExecuteW(window, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);\n    } else if (command == ID_GAME_PROPERTIES) {\n        std::wstring info = L"Arquivo: "; info += path;\n        info += IsFavorite(path) ? L"\\nFavorito: Sim" : L"\\nFavorito: Não";\n        info += L"\\n\\nO carregamento e a leitura de metadados ainda não estão implementados.";\n        MessageBoxW(window, info.c_str(), L"Propriedades do conteúdo", MB_OK | MB_ICONINFORMATION);\n    }\n}\n\nvoid CreateLibrary(HWND window) {
+void ShowGameContextMenu(HWND window, int x, int y) {
+    const int selected = ListView_GetNextItem(g_library, -1, LVNI_SELECTED);
+    if (selected < 0) return;
+    wchar_t buffer[32768] = {};
+    ListView_GetItemText(g_library, selected, 2, buffer, static_cast<int>(std::size(buffer)));
+    const std::wstring path(buffer);
+    std::error_code ec;
+    if (path.empty() || !std::filesystem::is_regular_file(path, ec) || ec) return;
+
+    HMENU menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING, ID_GAME_START, L"Iniciar");
+    AppendMenuW(menu, MF_STRING, ID_GAME_FAVORITE,
+        IsFavorite(path) ? L"Remover dos favoritos" : L"Adicionar aos favoritos");
+    AppendMenuW(menu, MF_STRING, ID_GAME_OPEN_LOCATION, L"Abrir localização do arquivo");
+    AppendMenuW(menu, MF_STRING, ID_GAME_PROPERTIES, L"Propriedades");
+    SetForegroundWindow(window);
+    const UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);
+    DestroyMenu(menu);
+
+    if (command == ID_GAME_START) {
+        ShowPlannedFeature(L"Iniciar jogo");
+    } else if (command == ID_GAME_FAVORITE) {
+        ToggleFavorite(path);
+    } else if (command == ID_GAME_OPEN_LOCATION) {
+        const std::wstring args = L"/select,\"" + path + L"\"";
+        ShellExecuteW(window, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
+    } else if (command == ID_GAME_PROPERTIES) {
+        std::wstring info = L"Arquivo: " + path;
+        info += IsFavorite(path) ? L"\nFavorito: Sim" : L"\nFavorito: Não";
+        info += L"\n\nA leitura de metadados e a execução ainda não estão implementadas.";
+        MessageBoxW(window, info.c_str(), L"Propriedades do conteúdo", MB_OK | MB_ICONINFORMATION);
+    }
+}
+
+void CreateLibrary(HWND window) {
     g_library = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
         WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
         0, 0, 0, 0, window, reinterpret_cast<HMENU>(IDC_LIBRARY),
         GetModuleHandleW(nullptr), nullptr);
     ListView_SetExtendedListViewStyle(g_library, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_GRIDLINES);
-
     LVCOLUMNW column{};
     column.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
     column.pszText = const_cast<wchar_t*>(L"Nome");
@@ -255,14 +340,6 @@ void ShowGameContextMenu(HWND window, int x, int y) {\n    const int selected = 
     column.pszText = const_cast<wchar_t*>(L"Localização");
     column.cx = 520;
     ListView_InsertColumn(g_library, 2, &column);
-
-    LVITEMW item{};
-    item.mask = LVIF_TEXT;
-    item.iItem = 0;
-    item.pszText = const_cast<wchar_t*>(L"Nenhuma pasta adicionada");
-    ListView_InsertItem(g_library, &item);
-    ListView_SetItemText(g_library, 0, 1, const_cast<wchar_t*>(L"—"));
-    ListView_SetItemText(g_library, 0, 2, const_cast<wchar_t*>(L"Use Arquivo > Adicionar pasta de jogos"));
 }
 
 void Layout(HWND window) {
@@ -292,7 +369,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_STANDARD_CLASSES};
         InitCommonControlsEx(&controls);
         CreateLibrary(window);
-        g_status = CreateWindowExW(0, STATUSCLASSNAMEW, L"Pronto — NSX v0.1b | Núcleo de emulação ainda não conectado",
+        g_status = CreateWindowExW(0, STATUSCLASSNAMEW,
+            L"Pronto — NSX v0.1b | Núcleo de emulação ainda não conectado",
             WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP, 0, 0, 0, 0, window,
             reinterpret_cast<HMENU>(IDC_STATUS), GetModuleHandleW(nullptr), nullptr);
         g_toolbar = CreateWindowExW(0, TOOLBARCLASSNAMEW, nullptr,
@@ -312,6 +390,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         buttons[1].iString = reinterpret_cast<INT_PTR>(L"Atualizar");
         SendMessageW(g_toolbar, TB_ADDBUTTONS, 2, reinterpret_cast<LPARAM>(buttons));
         LoadLibraryFolders();
+        LoadFavorites();
         RefreshLibrary();
         Layout(window);
         return 0;
@@ -319,12 +398,20 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     case WM_SIZE:
         Layout(window);
         return 0;
+    case WM_NOTIFY: {
+        const auto* header = reinterpret_cast<const NMHDR*>(lParam);
+        if (header && header->hwndFrom == g_library && header->code == NM_RCLICK) {
+            POINT point{};
+            GetCursorPos(&point);
+            ShowGameContextMenu(window, point.x, point.y);
+            return 0;
+        }
+        break;
+    }
     case WM_COMMAND:
         switch (LOWORD(wParam)) {
         case ID_FILE_ADD_FOLDER: ChooseGameFolder(window); return 0;
-        case ID_FILE_REFRESH:
-            RefreshLibrary();
-            return 0;
+        case ID_FILE_REFRESH: RefreshLibrary(); return 0;
         case ID_FILE_EXIT: DestroyWindow(window); return 0;
         case ID_EMU_START: ShowPlannedFeature(L"Iniciar jogo"); return 0;
         case ID_EMU_PAUSE: ShowPlannedFeature(L"Pausar emulação"); return 0;
@@ -333,12 +420,14 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             g_showStatus = !g_showStatus;
             ShowWindow(g_status, g_showStatus ? SW_SHOW : SW_HIDE);
             CheckMenuItem(GetMenu(window), ID_VIEW_STATUS, MF_BYCOMMAND | (g_showStatus ? MF_CHECKED : MF_UNCHECKED));
-            Layout(window); return 0;
+            Layout(window);
+            return 0;
         case ID_VIEW_TOOLBAR:
             g_showToolbar = !g_showToolbar;
             ShowWindow(g_toolbar, g_showToolbar ? SW_SHOW : SW_HIDE);
             CheckMenuItem(GetMenu(window), ID_VIEW_TOOLBAR, MF_BYCOMMAND | (g_showToolbar ? MF_CHECKED : MF_UNCHECKED));
-            Layout(window); return 0;
+            Layout(window);
+            return 0;
         case ID_OPTIONS_GENERAL: ShowPlannedFeature(L"Opções gerais"); return 0;
         case ID_OPTIONS_GRAPHICS: ShowPlannedFeature(L"Configurações gráficas"); return 0;
         case ID_OPTIONS_AUDIO: ShowPlannedFeature(L"Configurações de áudio"); return 0;
@@ -362,7 +451,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
 }
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
-    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = WindowProc;
@@ -375,7 +464,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
         if (SUCCEEDED(com)) CoUninitialize();
         return 1;
     }
-
     HWND window = CreateWindowExW(0, kClassName, L"NSX — Nintendo Switch Emulator",
         WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1100, 700,
         nullptr, BuildMenu(), instance, nullptr);
@@ -385,7 +473,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
     }
     ShowWindow(window, showCommand);
     UpdateWindow(window);
-
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);
