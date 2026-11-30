@@ -47,6 +47,9 @@ bool g_showToolbar = true;
 std::vector<std::wstring> g_gameFolders;
 std::size_t g_detectedFiles = 0;
 
+void SetStatus(const std::wstring& message);
+void ScanFolder(const std::wstring& folder);
+
 std::filesystem::path SettingsDirectory() {
     PWSTR appData = nullptr;
     if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_CREATE, nullptr, &appData)) || !appData) return {};
