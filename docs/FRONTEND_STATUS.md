@@ -7,6 +7,8 @@
 - Biblioteca em tabela com Nome, Tipo e Localização.
 - Seletor nativo de pastas.
 - Inclusão de pastas na lista da sessão.
+- Varredura recursiva por arquivos com extensões NSP, XCI, NCA, NRO, NSZ e XCZ.
+- Atualização da lista revarre as pastas adicionadas durante a sessão.
 - Barra de ferramentas com Adicionar pasta e Atualizar.
 - Alternância de visibilidade da barra de ferramentas e da barra de status.
 - Mensagens explícitas para ações ainda não implementadas.
@@ -14,8 +16,9 @@
 
 ## Limitações atuais
 
-- Adicionar pasta apenas registra o caminho na lista da sessão; não varre arquivos nem detecta jogos.
-- Atualizar limpa a lista da sessão; não executa uma varredura.
+- A biblioteca reconhece arquivos somente pela extensão; não valida conteúdo, chaves, integridade ou compatibilidade.
+- As pastas adicionadas ainda não são persistidas depois de fechar o NSX.
+- A varredura recursiva pode levar tempo em diretórios muito grandes; ainda não é executada em thread separada.
 - Iniciar/Pausar/Parar não executam emulação.
 - Opções, logs e saves ainda são marcadores de interface.
 - Não há CPU ARM64, GPU, kernel, áudio, carregador NSP/XCI, controles ou saves implementados.
