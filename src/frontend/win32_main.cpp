@@ -7,6 +7,9 @@
 #include <shobjidl.h>
 #include <string>
 #include <vector>
+#include <filesystem>
+#include <cwctype>
+#include <system_error>
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "ole32.lib")
@@ -40,6 +43,51 @@ HWND g_toolbar = nullptr;
 bool g_showStatus = true;
 bool g_showToolbar = true;
 std::vector<std::wstring> g_gameFolders;
+std::size_t g_detectedFiles = 0;
+
+std::wstring UpperExtension(const std::filesystem::path& path) {
+    std::wstring ext = path.extension().wstring();
+    for (auto& ch : ext) ch = static_cast<wchar_t>(towupper(ch));
+    return ext;
+}
+
+bool IsRecognizedContent(const std::filesystem::path& path) {
+    const auto ext = UpperExtension(path);
+    return ext == L".NSP" || ext == L".XCI" || ext == L".NCA" || ext == L".NRO" || ext == L".NSZ" || ext == L".XCZ";
+}
+
+void AddGameFile(const std::filesystem::directory_entry& entry) {
+    const auto path = entry.path();
+    const std::wstring fullPath = path.wstring();
+    const std::wstring filename = path.filename().wstring();
+    const std::wstring extension = UpperExtension(path);
+    LVITEMW item{};
+    item.mask = LVIF_TEXT;
+    item.iItem = ListView_GetItemCount(g_library);
+    item.pszText = const_cast<wchar_t*>(filename.c_str());
+    const int row = ListView_InsertItem(g_library, &item);
+    if (row >= 0) {
+        ListView_SetItemText(g_library, row, 1, const_cast<wchar_t*>(extension.c_str()));
+        ListView_SetItemText(g_library, row, 2, const_cast<wchar_t*>(fullPath.c_str()));
+        ++g_detectedFiles;
+    }
+}
+
+void ScanFolder(const std::wstring& folder) {
+    std::error_code ec;
+    const std::filesystem::recursive_directory_iterator end;
+    std::filesystem::recursive_directory_iterator it(
+        std::filesystem::path(folder),
+        std::filesystem::directory_options::skip_permission_denied, ec);
+    while (!ec && it != end) {
+        const auto entry = *it;
+        std::error_code itemError;
+        if (entry.is_regular_file(itemError) && !itemError && IsRecognizedContent(entry.path())) {
+            AddGameFile(entry);
+        }
+        it.increment(ec);
+    }
+}
 
 void SetStatus(const std::wstring& message) {
     if (g_status) SendMessageW(g_status, SB_SETTEXTW, 0, reinterpret_cast<LPARAM>(message.c_str()));
@@ -61,7 +109,9 @@ void AddFolderToLibrary(const std::wstring& folder) {
     const int row = ListView_InsertItem(g_library, &item);
     ListView_SetItemText(g_library, row, 1, const_cast<wchar_t*>(L"Pasta"));
     ListView_SetItemText(g_library, row, 2, const_cast<wchar_t*>(folder.c_str()));
-    SetStatus(L"Pasta adicionada à lista. A detecção de jogos será implementada em uma etapa posterior.");
+    SetStatus(L"Varrendo pasta e subpastas por arquivos NSP, XCI, NCA, NRO, NSZ e XCZ...");
+    ScanFolder(folder);
+    SetStatus(L"Varredura concluída. Arquivos reconhecidos: " + std::to_wstring(g_detectedFiles) + L". O carregador/emulador ainda não está implementado.");
 }
 
 void ChooseGameFolder(HWND owner) {
@@ -226,15 +276,20 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         case ID_FILE_ADD_FOLDER: ChooseGameFolder(window); return 0;
         case ID_FILE_REFRESH:
             ListView_DeleteAllItems(g_library);
-            g_gameFolders.clear();
-            {
-                LVITEMW item{}; item.mask = LVIF_TEXT; item.iItem = 0;
-                item.pszText = const_cast<wchar_t*>(L"Nenhuma pasta adicionada");
-                ListView_InsertItem(g_library, &item);
-                ListView_SetItemText(g_library, 0, 1, const_cast<wchar_t*>(L"—"));
-                ListView_SetItemText(g_library, 0, 2, const_cast<wchar_t*>(L"Adicione novamente uma pasta para listá-la"));
+            g_detectedFiles = 0;
+            for (const auto& folder : g_gameFolders) {
+                LVITEMW folderItem{};
+                folderItem.mask = LVIF_TEXT;
+                folderItem.iItem = ListView_GetItemCount(g_library);
+                folderItem.pszText = const_cast<wchar_t*>(L"Pasta de jogos");
+                const int folderRow = ListView_InsertItem(g_library, &folderItem);
+                if (folderRow >= 0) {
+                    ListView_SetItemText(g_library, folderRow, 1, const_cast<wchar_t*>(L"Pasta"));
+                    ListView_SetItemText(g_library, folderRow, 2, const_cast<wchar_t*>(folder.c_str()));
+                }
+                ScanFolder(folder);
             }
-            SetStatus(L"Lista de pastas reiniciada. A varredura automática ainda não existe.");
+            SetStatus(L"Biblioteca atualizada. Arquivos reconhecidos: " + std::to_wstring(g_detectedFiles) + L". Carregamento de jogos ainda não implementado.");
             return 0;
         case ID_FILE_EXIT: DestroyWindow(window); return 0;
         case ID_EMU_START: ShowPlannedFeature(L"Iniciar jogo"); return 0;
