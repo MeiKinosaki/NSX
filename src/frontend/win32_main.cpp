@@ -36,7 +36,7 @@ constexpr int ID_TOOLS_SAVES = 1402;
 constexpr int ID_HELP_GUIDE = 1501;
 constexpr int ID_HELP_ABOUT = 1502;
 constexpr int IDC_LIBRARY = 2001;
-constexpr int IDC_STATUS = 2002;
+constexpr int IDC_STATUS = 2002;\nconstexpr UINT ID_GAME_START = 3001;\nconstexpr UINT ID_GAME_FAVORITE = 3002;\nconstexpr UINT ID_GAME_OPEN_LOCATION = 3003;\nconstexpr UINT ID_GAME_PROPERTIES = 3004;
 
 HWND g_mainWindow = nullptr;
 HWND g_library = nullptr;
@@ -45,7 +45,7 @@ HWND g_toolbar = nullptr;
 bool g_showStatus = true;
 bool g_showToolbar = true;
 std::vector<std::wstring> g_gameFolders;
-std::size_t g_detectedFiles = 0;
+std::size_t g_detectedFiles = 0;\nstd::vector<std::wstring> g_favorites;
 
 void SetStatus(const std::wstring& message);
 void ScanFolder(const std::wstring& folder);
@@ -68,7 +68,7 @@ void SaveLibraryFolders() {
     for (const auto& folder : g_gameFolders) file << folder << L'\n';
 }
 
-void LoadLibraryFolders() {
+std::filesystem::path FavoritesConfigPath() {\n    const auto dir = SettingsDirectory();\n    return dir.empty() ? std::filesystem::path{} : dir / L"favorites.txt";\n}\n\nvoid SaveFavorites() {\n    const auto path = FavoritesConfigPath();\n    if (path.empty()) return;\n    std::wofstream file(path, std::ios::trunc);\n    if (!file) return;\n    for (const auto& item : g_favorites) file << item << L'\n';\n}\n\nvoid LoadFavorites() {\n    const auto path = FavoritesConfigPath();\n    if (path.empty()) return;\n    std::wifstream file(path);\n    std::wstring item;\n    while (std::getline(file, item)) if (!item.empty()) g_favorites.push_back(item);\n}\n\nbool IsFavorite(const std::wstring& path) {\n    for (const auto& item : g_favorites) if (_wcsicmp(item.c_str(), path.c_str()) == 0) return true;\n    return false;\n}\n\nvoid ToggleFavorite(const std::wstring& path) {\n    auto it = g_favorites.begin();\n    for (; it != g_favorites.end(); ++it) if (_wcsicmp(it->c_str(), path.c_str()) == 0) break;\n    if (it == g_favorites.end()) g_favorites.push_back(path); else g_favorites.erase(it);\n    SaveFavorites();\n    SetStatus(IsFavorite(path) ? L"Jogo adicionado aos favoritos." : L"Jogo removido dos favoritos.");\n}\n\nvoid LoadLibraryFolders() {
     const auto dir = SettingsDirectory();
     if (dir.empty()) return;
     std::wifstream file(dir / L"library_folders.txt");
@@ -237,7 +237,7 @@ void ShowPlannedFeature(const wchar_t* feature) {
     MessageBoxW(g_mainWindow, message.c_str(), L"NSX — recurso planejado", MB_ICONINFORMATION);
 }
 
-void CreateLibrary(HWND window) {
+void ShowGameContextMenu(HWND window, int x, int y) {\n    const int selected = ListView_GetNextItem(g_library, -1, LVNI_SELECTED);\n    if (selected < 0) return;\n    wchar_t path[MAX_PATH * 4] = {};\n    ListView_GetItemText(g_library, selected, 2, path, static_cast<int>(std::size(path)));\n    if (!path[0]) return;\n    const bool favorite = IsFavorite(path);\n    HMENU menu = CreatePopupMenu();\n    AppendMenuW(menu, MF_STRING, ID_GAME_START, L"Iniciar");\n    AppendMenuW(menu, MF_STRING, ID_GAME_FAVORITE, favorite ? L"Remover dos favoritos" : L"Adicionar aos favoritos");\n    AppendMenuW(menu, MF_STRING, ID_GAME_OPEN_LOCATION, L"Abrir localização do arquivo");\n    AppendMenuW(menu, MF_STRING, ID_GAME_PROPERTIES, L"Propriedades");\n    SetForegroundWindow(window);\n    const UINT command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, window, nullptr);\n    DestroyMenu(menu);\n    if (command == ID_GAME_START) ShowPlannedFeature(L"Iniciar jogo");\n    else if (command == ID_GAME_FAVORITE) ToggleFavorite(path);\n    else if (command == ID_GAME_OPEN_LOCATION) {\n        std::wstring args = L"/select,\\\"" + std::wstring(path) + L"\\\"";\n        ShellExecuteW(window, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);\n    } else if (command == ID_GAME_PROPERTIES) {\n        std::wstring info = L"Arquivo: "; info += path;\n        info += IsFavorite(path) ? L"\\nFavorito: Sim" : L"\\nFavorito: Não";\n        info += L"\\n\\nO carregamento e a leitura de metadados ainda não estão implementados.";\n        MessageBoxW(window, info.c_str(), L"Propriedades do conteúdo", MB_OK | MB_ICONINFORMATION);\n    }\n}\n\nvoid CreateLibrary(HWND window) {
     g_library = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
         WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
         0, 0, 0, 0, window, reinterpret_cast<HMENU>(IDC_LIBRARY),
