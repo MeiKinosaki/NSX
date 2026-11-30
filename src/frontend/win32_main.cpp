@@ -312,6 +312,48 @@ void ShowPlannedFeature(const wchar_t* feature) {
     MessageBoxW(g_mainWindow, message.c_str(), L"NSX — recurso planejado", MB_ICONINFORMATION);
 }
 
+std::wstring FormatFileSize(ULARGE_INTEGER size) {
+    constexpr double kb = 1024.0;
+    const double bytes = static_cast<double>(size.QuadPart);
+    wchar_t buffer[96]{};
+    if (bytes >= kb * kb * kb)
+        swprintf_s(buffer, L"%.2f GiB", bytes / (kb * kb * kb));
+    else if (bytes >= kb * kb)
+        swprintf_s(buffer, L"%.2f MiB", bytes / (kb * kb));
+    else if (bytes >= kb)
+        swprintf_s(buffer, L"%.2f KiB", bytes / kb);
+    else
+        swprintf_s(buffer, L"%.0f bytes", bytes);
+    return buffer;
+}
+
+void ShowGameProperties(HWND owner, const std::wstring& path) {
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    std::wstring info = L"Arquivo: " + path;
+    if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data)) {
+        ULARGE_INTEGER size{};
+        size.HighPart = data.nFileSizeHigh;
+        size.LowPart = data.nFileSizeLow;
+        info += L"\nTamanho: " + FormatFileSize(size);
+        FILETIME localTime{};
+        SYSTEMTIME modified{};
+        if (FileTimeToLocalFileTime(&data.ftLastWriteTime, &localTime) &&
+            FileTimeToSystemTime(&localTime, &modified)) {
+            wchar_t timestamp[64]{};
+            swprintf_s(timestamp, L"%02u/%02u/%04u %02u:%02u",
+                modified.wDay, modified.wMonth, modified.wYear,
+                modified.wHour, modified.wMinute);
+            info += L"\nModificado: ";
+            info += timestamp;
+        }
+    } else {
+        info += L"\nNão foi possível ler os metadados do arquivo.";
+    }
+    info += IsFavorite(path) ? L"\nFavorito: Sim" : L"\nFavorito: Não";
+    info += L"\n\nFormato reconhecido pelo NSX. Isso não significa que o conteúdo já seja inicializável.";
+    MessageBoxW(owner, info.c_str(), L"Propriedades do conteúdo", MB_OK | MB_ICONINFORMATION);
+}
+
 void ShowGameContextMenu(HWND window, int x, int y) {
     const int selected = ListView_GetNextItem(g_library, -1, LVNI_SELECTED);
     if (selected < 0) return;
@@ -339,10 +381,7 @@ void ShowGameContextMenu(HWND window, int x, int y) {
         const std::wstring args = L"/select,\"" + path + L"\"";
         ShellExecuteW(window, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
     } else if (command == ID_GAME_PROPERTIES) {
-        std::wstring info = L"Arquivo: " + path;
-        info += IsFavorite(path) ? L"\nFavorito: Sim" : L"\nFavorito: Não";
-        info += L"\n\nA leitura de metadados e a execução ainda não estão implementadas.";
-        MessageBoxW(window, info.c_str(), L"Propriedades do conteúdo", MB_OK | MB_ICONINFORMATION);
+        ShowGameProperties(window, path);
     }
 }
 
