@@ -1,0 +1,25 @@
+name: NSX Windows build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -A x64
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Upload portable executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: NSX-windows-x64
+          path: build/Release/NSX.exe
+          if-no-files-found: error
