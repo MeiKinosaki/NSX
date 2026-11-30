@@ -14,6 +14,7 @@
 #include <fstream>
 #include <cwctype>
 #include <iterator>
+#include <algorithm>
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "ole32.lib")
@@ -39,6 +40,8 @@ constexpr UINT ID_HELP_GUIDE = 1501;
 constexpr UINT ID_HELP_ABOUT = 1502;
 constexpr UINT IDC_LIBRARY = 2001;
 constexpr UINT IDC_STATUS = 2002;
+constexpr UINT IDC_SEARCH = 2003;
+constexpr UINT IDC_FAVORITES_ONLY = 2004;
 constexpr UINT ID_GAME_START = 3001;
 constexpr UINT ID_GAME_FAVORITE = 3002;
 constexpr UINT ID_GAME_OPEN_LOCATION = 3003;
@@ -48,11 +51,14 @@ HWND g_mainWindow = nullptr;
 HWND g_library = nullptr;
 HWND g_status = nullptr;
 HWND g_toolbar = nullptr;
+HWND g_search = nullptr;
+HWND g_favoritesOnly = nullptr;
 bool g_showStatus = true;
 bool g_showToolbar = true;
 std::vector<std::wstring> g_gameFolders;
 std::vector<std::wstring> g_favorites;
 std::size_t g_detectedFiles = 0;
+std::wstring g_searchText;
 
 void SetStatus(const std::wstring& message) {
     if (g_status) SendMessageW(g_status, SB_SETTEXTW, 0, reinterpret_cast<LPARAM>(message.c_str()));
@@ -148,11 +154,21 @@ bool IsRecognizedContent(const std::filesystem::path& path) {
            ext == L".NRO" || ext == L".NSZ" || ext == L".XCZ";
 }
 
+bool ContainsInsensitive(const std::wstring& value, const std::wstring& query) {
+    if (query.empty()) return true;
+    return std::search(value.begin(), value.end(), query.begin(), query.end(),
+        [](wchar_t a, wchar_t b) { return towlower(a) == towlower(b); }) != value.end();
+}
+
 void AddGameFile(const std::filesystem::directory_entry& entry) {
     const auto path = entry.path();
     const std::wstring fullPath = path.wstring();
     const std::wstring filename = path.filename().wstring();
     const std::wstring extension = UpperExtension(path);
+    if (!ContainsInsensitive(filename, g_searchText) &&
+        !ContainsInsensitive(fullPath, g_searchText)) return;
+    if (g_favoritesOnly && SendMessageW(g_favoritesOnly, BM_GETCHECK, 0, 0) == BST_CHECKED &&
+        !IsFavorite(fullPath)) return;
     LVITEMW item{};
     item.mask = LVIF_TEXT;
     item.iItem = ListView_GetItemCount(g_library);
@@ -182,6 +198,11 @@ void ScanFolder(const std::wstring& folder) {
 
 void RefreshLibrary() {
     if (!g_library) return;
+    if (g_search) {
+        wchar_t query[512]{};
+        GetWindowTextW(g_search, query, static_cast<int>(std::size(query)));
+        g_searchText = query;
+    }
     ListView_DeleteAllItems(g_library);
     g_detectedFiles = 0;
     for (const auto& folder : g_gameFolders) ScanFolder(folder);
@@ -196,7 +217,7 @@ void RefreshLibrary() {
             ListView_SetItemText(g_library, row, 2, const_cast<wchar_t*>(L"Adicione uma pasta com arquivos NSP, XCI, NCA, NRO, NSZ ou XCZ"));
         }
     }
-    SetStatus(L"Biblioteca atualizada: " + std::to_wstring(g_detectedFiles) +
+    SetStatus(L"Resultados: " + std::to_wstring(g_detectedFiles) +
         L" arquivo(s) reconhecido(s) em " + std::to_wstring(g_gameFolders.size()) +
         L" pasta(s). O carregador ainda não está implementado.");
 }
@@ -324,6 +345,15 @@ void ShowGameContextMenu(HWND window, int x, int y) {
 }
 
 void CreateLibrary(HWND window) {
+    g_search = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
+        WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
+        0, 0, 360, 28, window, reinterpret_cast<HMENU>(IDC_SEARCH),
+        GetModuleHandleW(nullptr), nullptr);
+    SendMessageW(g_search, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(L"Pesquisar jogos por nome ou caminho..."));
+    g_favoritesOnly = CreateWindowExW(0, L"BUTTON", L"Somente favoritos",
+        WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+        370, 0, 160, 28, window, reinterpret_cast<HMENU>(IDC_FAVORITES_ONLY),
+        GetModuleHandleW(nullptr), nullptr);
     g_library = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
         WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
         0, 0, 0, 0, window, reinterpret_cast<HMENU>(IDC_LIBRARY),
@@ -359,7 +389,10 @@ void Layout(HWND window) {
         GetWindowRect(g_status, &r);
         bottom = r.bottom - r.top;
     }
-    if (g_library) MoveWindow(g_library, 0, top, client.right, client.bottom - top - bottom, TRUE);
+    const int searchTop = top;
+    if (g_search) MoveWindow(g_search, 12, searchTop + 8, client.right > 600 ? 420 : client.right - 190, 28, TRUE);
+    if (g_favoritesOnly) MoveWindow(g_favoritesOnly, client.right > 600 ? 444 : client.right - 170, searchTop + 8, 160, 28, TRUE);
+    if (g_library) MoveWindow(g_library, 0, top + 44, client.right, client.bottom - top - bottom - 44, TRUE);
 }
 
 LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -398,6 +431,15 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     case WM_SIZE:
         Layout(window);
         return 0;
+    case WM_COMMAND:
+        if (LOWORD(wParam) == IDC_SEARCH && HIWORD(wParam) == EN_CHANGE) {
+            RefreshLibrary();
+            return 0;
+        }
+        if (LOWORD(wParam) == IDC_FAVORITES_ONLY && HIWORD(wParam) == BN_CLICKED) {
+            RefreshLibrary();
+            return 0;
+        }
     case WM_NOTIFY: {
         const auto* header = reinterpret_cast<const NMHDR*>(lParam);
         if (header && header->hwndFrom == g_library && header->code == NM_RCLICK) {
@@ -408,7 +450,6 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         }
         break;
     }
-    case WM_COMMAND:
         switch (LOWORD(wParam)) {
         case ID_FILE_ADD_FOLDER: ChooseGameFolder(window); return 0;
         case ID_FILE_REFRESH: RefreshLibrary(); return 0;
