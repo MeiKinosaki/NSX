@@ -179,6 +179,15 @@ void AddGameFile(const std::filesystem::directory_entry& entry) {
     if (row >= 0) {
         ListView_SetItemText(g_library, row, 1, const_cast<wchar_t*>(extension.c_str()));
         ListView_SetItemText(g_library, row, 2, const_cast<wchar_t*>(fullPath.c_str()));
+        std::error_code sizeError;
+        const auto bytes = std::filesystem::file_size(path, sizeError);
+        std::wstring sizeText = sizeError ? L"Indisponível" : FormatFileSize(ULARGE_INTEGER{});
+        if (!sizeError) {
+            ULARGE_INTEGER size{};
+            size.QuadPart = bytes;
+            sizeText = FormatFileSize(size);
+        }
+        ListView_SetItemText(g_library, row, 3, const_cast<wchar_t*>(sizeText.c_str()));
         ++g_detectedFiles;
     }
 }
@@ -411,6 +420,9 @@ void CreateLibrary(HWND window) {
     column.pszText = const_cast<wchar_t*>(L"Localização");
     column.cx = 520;
     ListView_InsertColumn(g_library, 2, &column);
+    column.pszText = const_cast<wchar_t*>(L"Tamanho");
+    column.cx = 110;
+    ListView_InsertColumn(g_library, 3, &column);
 }
 
 void Layout(HWND window) {
