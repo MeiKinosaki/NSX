@@ -225,7 +225,7 @@ int CALLBACK CompareLibraryItems(LPARAM left, LPARAM right, LPARAM) {
 void SortLibraryByColumn(int column) {
     if (column == g_sortColumn) g_sortAscending = !g_sortAscending;
     else { g_sortColumn = column; g_sortAscending = true; }
-    ListView_SortItems(g_library, CompareLibraryItems, 0);
+    ListView_SortItemsEx(g_library, CompareLibraryItems, 0);
 }
 
 void RefreshLibrary() {
