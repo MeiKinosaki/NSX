@@ -140,6 +140,8 @@ void ToggleFavorite(const std::wstring& path) {
     else g_favorites.erase(it);
     SaveFavorites();
     SetStatus(IsFavorite(path) ? L"Jogo adicionado aos favoritos." : L"Jogo removido dos favoritos.");
+    // Rebuild the visible rows so the favorites-only filter takes effect immediately.
+    RefreshLibrary();
 }
 
 std::wstring UpperExtension(const std::filesystem::path& path) {
