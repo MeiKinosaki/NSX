@@ -59,6 +59,8 @@ std::vector<std::wstring> g_gameFolders;
 std::vector<std::wstring> g_favorites;
 std::size_t g_detectedFiles = 0;
 std::wstring g_searchText;
+int g_sortColumn = 0;
+bool g_sortAscending = true;
 
 void SetStatus(const std::wstring& message) {
     if (g_status) SendMessageW(g_status, SB_SETTEXTW, 0, reinterpret_cast<LPARAM>(message.c_str()));
@@ -207,6 +209,23 @@ void ScanFolder(const std::wstring& folder) {
             AddGameFile(entry);
         it.increment(ec);
     }
+}
+
+int CALLBACK CompareLibraryItems(LPARAM left, LPARAM right, LPARAM) {
+    const int a = static_cast<int>(left);
+    const int b = static_cast<int>(right);
+    wchar_t leftText[2048]{};
+    wchar_t rightText[2048]{};
+    ListView_GetItemText(g_library, a, g_sortColumn, leftText, static_cast<int>(std::size(leftText)));
+    ListView_GetItemText(g_library, b, g_sortColumn, rightText, static_cast<int>(std::size(rightText)));
+    int result = _wcsicmp(leftText, rightText);
+    return g_sortAscending ? result : -result;
+}
+
+void SortLibraryByColumn(int column) {
+    if (column == g_sortColumn) g_sortAscending = !g_sortAscending;
+    else { g_sortColumn = column; g_sortAscending = true; }
+    ListView_SortItems(g_library, CompareLibraryItems, 0);
 }
 
 void RefreshLibrary() {
@@ -492,6 +511,12 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             POINT point{};
             GetCursorPos(&point);
             ShowGameContextMenu(window, point.x, point.y);
+            return 0;
+        }
+        if (header && header->hwndFrom == g_library && header->code == LVN_COLUMNCLICK) {
+            const auto* click = reinterpret_cast<const NMLISTVIEW*>(lParam);
+            if (click && click->iSubItem >= 0 && click->iSubItem <= 3)
+                SortLibraryByColumn(click->iSubItem);
             return 0;
         }
         break;
