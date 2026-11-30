@@ -1,0 +1,307 @@
+#define UNICODE
+#define _UNICODE
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <commctrl.h>
+#include <shobjidl.h>
+#include <string>
+#include <vector>
+
+#pragma comment(lib, "comctl32.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "shell32.lib")
+
+namespace {
+constexpr wchar_t kClassName[] = L"NSXMainWindow";
+constexpr int ID_FILE_ADD_FOLDER = 1001;
+constexpr int ID_FILE_REFRESH = 1002;
+constexpr int ID_FILE_EXIT = 1003;
+constexpr int ID_EMU_START = 1101;
+constexpr int ID_EMU_PAUSE = 1102;
+constexpr int ID_EMU_STOP = 1103;
+constexpr int ID_VIEW_STATUS = 1201;
+constexpr int ID_VIEW_TOOLBAR = 1202;
+constexpr int ID_OPTIONS_GENERAL = 1301;
+constexpr int ID_OPTIONS_GRAPHICS = 1302;
+constexpr int ID_OPTIONS_AUDIO = 1303;
+constexpr int ID_OPTIONS_CONTROLS = 1304;
+constexpr int ID_TOOLS_LOGS = 1401;
+constexpr int ID_TOOLS_SAVES = 1402;
+constexpr int ID_HELP_GUIDE = 1501;
+constexpr int ID_HELP_ABOUT = 1502;
+constexpr int IDC_LIBRARY = 2001;
+constexpr int IDC_STATUS = 2002;
+
+HWND g_mainWindow = nullptr;
+HWND g_library = nullptr;
+HWND g_status = nullptr;
+HWND g_toolbar = nullptr;
+bool g_showStatus = true;
+bool g_showToolbar = true;
+std::vector<std::wstring> g_gameFolders;
+
+void SetStatus(const std::wstring& message) {
+    if (g_status) SendMessageW(g_status, SB_SETTEXTW, 0, reinterpret_cast<LPARAM>(message.c_str()));
+}
+
+void AddFolderToLibrary(const std::wstring& folder) {
+    if (!g_library) return;
+    for (const auto& existing : g_gameFolders) {
+        if (_wcsicmp(existing.c_str(), folder.c_str()) == 0) {
+            SetStatus(L"Esta pasta já está na lista de bibliotecas.");
+            return;
+        }
+    }
+    g_gameFolders.push_back(folder);
+    LVITEMW item{};
+    item.mask = LVIF_TEXT;
+    item.iItem = ListView_GetItemCount(g_library);
+    item.pszText = const_cast<wchar_t*>(L"Pasta de jogos (varredura ainda não implementada)");
+    const int row = ListView_InsertItem(g_library, &item);
+    ListView_SetItemText(g_library, row, 1, const_cast<wchar_t*>(L"Pasta"));
+    ListView_SetItemText(g_library, row, 2, const_cast<wchar_t*>(folder.c_str()));
+    SetStatus(L"Pasta adicionada à lista. A detecção de jogos será implementada em uma etapa posterior.");
+}
+
+void ChooseGameFolder(HWND owner) {
+    IFileDialog* dialog = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+                                  IID_PPV_ARGS(&dialog));
+    if (FAILED(hr) || !dialog) {
+        MessageBoxW(owner, L"Não foi possível abrir o seletor de pastas.", L"NSX", MB_ICONERROR);
+        return;
+    }
+
+    DWORD options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+    dialog->SetTitle(L"Selecione uma pasta que contém seus jogos");
+    hr = dialog->Show(owner);
+    if (SUCCEEDED(hr)) {
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(dialog->GetResult(&item)) && item) {
+            PWSTR path = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path) {
+                AddFolderToLibrary(path);
+                CoTaskMemFree(path);
+            }
+            item->Release();
+        }
+    }
+    dialog->Release();
+}
+
+void AddMenuItem(HMENU menu, UINT id, const wchar_t* label) {
+    AppendMenuW(menu, MF_STRING, id, label);
+}
+
+HMENU BuildMenu() {
+    HMENU bar = CreateMenu();
+    HMENU file = CreatePopupMenu();
+    AddMenuItem(file, ID_FILE_ADD_FOLDER, L"Adicionar pasta de jogos...");
+    AddMenuItem(file, ID_FILE_REFRESH, L"Atualizar biblioteca");
+    AppendMenuW(file, MF_SEPARATOR, 0, nullptr);
+    AddMenuItem(file, ID_FILE_EXIT, L"Sair");
+    AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(file), L"Arquivo");
+
+    HMENU emulation = CreatePopupMenu();
+    AddMenuItem(emulation, ID_EMU_START, L"Iniciar");
+    AddMenuItem(emulation, ID_EMU_PAUSE, L"Pausar");
+    AddMenuItem(emulation, ID_EMU_STOP, L"Parar");
+    AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(emulation), L"Emulação");
+
+    HMENU view = CreatePopupMenu();
+    AppendMenuW(view, MF_STRING | MF_CHECKED, ID_VIEW_TOOLBAR, L"Barra de ferramentas");
+    AppendMenuW(view, MF_STRING | MF_CHECKED, ID_VIEW_STATUS, L"Barra de status");
+    AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(view), L"Exibir");
+
+    HMENU options = CreatePopupMenu();
+    AddMenuItem(options, ID_OPTIONS_GENERAL, L"Geral...");
+    AddMenuItem(options, ID_OPTIONS_GRAPHICS, L"Gráficos...");
+    AddMenuItem(options, ID_OPTIONS_AUDIO, L"Áudio...");
+    AddMenuItem(options, ID_OPTIONS_CONTROLS, L"Controles...");
+    AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(options), L"Opções");
+
+    HMENU tools = CreatePopupMenu();
+    AddMenuItem(tools, ID_TOOLS_LOGS, L"Abrir logs");
+    AddMenuItem(tools, ID_TOOLS_SAVES, L"Abrir pasta de saves");
+    AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(tools), L"Ferramentas");
+
+    HMENU help = CreatePopupMenu();
+    AddMenuItem(help, ID_HELP_GUIDE, L"Guia de configuração");
+    AddMenuItem(help, ID_HELP_ABOUT, L"Sobre o NSX");
+    AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(help), L"Ajuda");
+    return bar;
+}
+
+void ShowPlannedFeature(const wchar_t* feature) {
+    std::wstring message = feature;
+    message += L" ainda não está implementado. O item aparece no menu para definir a interface planejada.";
+    MessageBoxW(g_mainWindow, message.c_str(), L"NSX — recurso planejado", MB_ICONINFORMATION);
+}
+
+void CreateLibrary(HWND window) {
+    g_library = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
+        WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
+        0, 0, 0, 0, window, reinterpret_cast<HMENU>(IDC_LIBRARY),
+        GetModuleHandleW(nullptr), nullptr);
+    ListView_SetExtendedListViewStyle(g_library, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_GRIDLINES);
+
+    LVCOLUMNW column{};
+    column.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+    column.pszText = const_cast<wchar_t*>(L"Nome");
+    column.cx = 330;
+    ListView_InsertColumn(g_library, 0, &column);
+    column.pszText = const_cast<wchar_t*>(L"Tipo");
+    column.cx = 100;
+    ListView_InsertColumn(g_library, 1, &column);
+    column.pszText = const_cast<wchar_t*>(L"Localização");
+    column.cx = 520;
+    ListView_InsertColumn(g_library, 2, &column);
+
+    LVITEMW item{};
+    item.mask = LVIF_TEXT;
+    item.iItem = 0;
+    item.pszText = const_cast<wchar_t*>(L"Nenhuma pasta adicionada");
+    ListView_InsertItem(g_library, &item);
+    ListView_SetItemText(g_library, 0, 1, const_cast<wchar_t*>(L"—"));
+    ListView_SetItemText(g_library, 0, 2, const_cast<wchar_t*>(L"Use Arquivo > Adicionar pasta de jogos"));
+}
+
+void Layout(HWND window) {
+    RECT client{};
+    GetClientRect(window, &client);
+    int top = 0;
+    if (g_toolbar && g_showToolbar) {
+        SendMessageW(g_toolbar, TB_AUTOSIZE, 0, 0);
+        RECT r{};
+        GetWindowRect(g_toolbar, &r);
+        top = r.bottom - r.top;
+    }
+    int bottom = 0;
+    if (g_status && g_showStatus) {
+        SendMessageW(g_status, WM_SIZE, 0, 0);
+        RECT r{};
+        GetWindowRect(g_status, &r);
+        bottom = r.bottom - r.top;
+    }
+    if (g_library) MoveWindow(g_library, 0, top, client.right, client.bottom - top - bottom, TRUE);
+}
+
+LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    switch (message) {
+    case WM_CREATE: {
+        g_mainWindow = window;
+        INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_STANDARD_CLASSES};
+        InitCommonControlsEx(&controls);
+        CreateLibrary(window);
+        g_status = CreateWindowExW(0, STATUSCLASSNAMEW, L"Pronto — NSX v0.1b | Núcleo de emulação ainda não conectado",
+            WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP, 0, 0, 0, 0, window,
+            reinterpret_cast<HMENU>(IDC_STATUS), GetModuleHandleW(nullptr), nullptr);
+        g_toolbar = CreateWindowExW(0, TOOLBARCLASSNAMEW, nullptr,
+            WS_CHILD | WS_VISIBLE | TBSTYLE_FLAT | CCS_TOP | TBSTYLE_LIST,
+            0, 0, 0, 0, window, nullptr, GetModuleHandleW(nullptr), nullptr);
+        SendMessageW(g_toolbar, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
+        TBBUTTON buttons[2]{};
+        buttons[0].iBitmap = I_IMAGENONE;
+        buttons[0].idCommand = ID_FILE_ADD_FOLDER;
+        buttons[0].fsState = TBSTATE_ENABLED;
+        buttons[0].fsStyle = BTNS_BUTTON | BTNS_AUTOSIZE;
+        buttons[0].iString = reinterpret_cast<INT_PTR>(L"Adicionar pasta");
+        buttons[1].iBitmap = I_IMAGENONE;
+        buttons[1].idCommand = ID_FILE_REFRESH;
+        buttons[1].fsState = TBSTATE_ENABLED;
+        buttons[1].fsStyle = BTNS_BUTTON | BTNS_AUTOSIZE;
+        buttons[1].iString = reinterpret_cast<INT_PTR>(L"Atualizar");
+        SendMessageW(g_toolbar, TB_ADDBUTTONS, 2, reinterpret_cast<LPARAM>(buttons));
+        Layout(window);
+        return 0;
+    }
+    case WM_SIZE:
+        Layout(window);
+        return 0;
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case ID_FILE_ADD_FOLDER: ChooseGameFolder(window); return 0;
+        case ID_FILE_REFRESH:
+            ListView_DeleteAllItems(g_library);
+            g_gameFolders.clear();
+            {
+                LVITEMW item{}; item.mask = LVIF_TEXT; item.iItem = 0;
+                item.pszText = const_cast<wchar_t*>(L"Nenhuma pasta adicionada");
+                ListView_InsertItem(g_library, &item);
+                ListView_SetItemText(g_library, 0, 1, const_cast<wchar_t*>(L"—"));
+                ListView_SetItemText(g_library, 0, 2, const_cast<wchar_t*>(L"Adicione novamente uma pasta para listá-la"));
+            }
+            SetStatus(L"Lista de pastas reiniciada. A varredura automática ainda não existe.");
+            return 0;
+        case ID_FILE_EXIT: DestroyWindow(window); return 0;
+        case ID_EMU_START: ShowPlannedFeature(L"Iniciar jogo"); return 0;
+        case ID_EMU_PAUSE: ShowPlannedFeature(L"Pausar emulação"); return 0;
+        case ID_EMU_STOP: ShowPlannedFeature(L"Parar emulação"); return 0;
+        case ID_VIEW_STATUS:
+            g_showStatus = !g_showStatus;
+            ShowWindow(g_status, g_showStatus ? SW_SHOW : SW_HIDE);
+            CheckMenuItem(GetMenu(window), ID_VIEW_STATUS, MF_BYCOMMAND | (g_showStatus ? MF_CHECKED : MF_UNCHECKED));
+            Layout(window); return 0;
+        case ID_VIEW_TOOLBAR:
+            g_showToolbar = !g_showToolbar;
+            ShowWindow(g_toolbar, g_showToolbar ? SW_SHOW : SW_HIDE);
+            CheckMenuItem(GetMenu(window), ID_VIEW_TOOLBAR, MF_BYCOMMAND | (g_showToolbar ? MF_CHECKED : MF_UNCHECKED));
+            Layout(window); return 0;
+        case ID_OPTIONS_GENERAL: ShowPlannedFeature(L"Opções gerais"); return 0;
+        case ID_OPTIONS_GRAPHICS: ShowPlannedFeature(L"Configurações gráficas"); return 0;
+        case ID_OPTIONS_AUDIO: ShowPlannedFeature(L"Configurações de áudio"); return 0;
+        case ID_OPTIONS_CONTROLS: ShowPlannedFeature(L"Configurações de controles"); return 0;
+        case ID_TOOLS_LOGS: ShowPlannedFeature(L"Visualizador de logs"); return 0;
+        case ID_TOOLS_SAVES: ShowPlannedFeature(L"Gerenciador de saves"); return 0;
+        case ID_HELP_GUIDE:
+            MessageBoxW(window, L"Adicione uma pasta em Arquivo > Adicionar pasta de jogos. A leitura e execução de jogos ainda serão implementadas.", L"Guia do NSX", MB_ICONINFORMATION);
+            return 0;
+        case ID_HELP_ABOUT:
+            MessageBoxW(window, L"NSX — Nintendo Switch Emulator\nVersão 0.1b\nInterface inicial Win32. Núcleo de emulação não implementado.", L"Sobre o NSX", MB_ICONINFORMATION);
+            return 0;
+        }
+        break;
+    case WM_DESTROY:
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(window, message, wParam, lParam);
+}
+}
+
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
+    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = WindowProc;
+    wc.hInstance = instance;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    wc.lpszClassName = kClassName;
+    if (!RegisterClassExW(&wc)) {
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 1;
+    }
+
+    HWND window = CreateWindowExW(0, kClassName, L"NSX — Nintendo Switch Emulator",
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1100, 700,
+        nullptr, BuildMenu(), instance, nullptr);
+    if (!window) {
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 1;
+    }
+    ShowWindow(window, showCommand);
+    UpdateWindow(window);
+
+    MSG msg{};
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return static_cast<int>(msg.wParam);
+}
