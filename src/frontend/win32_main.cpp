@@ -431,15 +431,6 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     case WM_SIZE:
         Layout(window);
         return 0;
-    case WM_COMMAND:
-        if (LOWORD(wParam) == IDC_SEARCH && HIWORD(wParam) == EN_CHANGE) {
-            RefreshLibrary();
-            return 0;
-        }
-        if (LOWORD(wParam) == IDC_FAVORITES_ONLY && HIWORD(wParam) == BN_CLICKED) {
-            RefreshLibrary();
-            return 0;
-        }
     case WM_NOTIFY: {
         const auto* header = reinterpret_cast<const NMHDR*>(lParam);
         if (header && header->hwndFrom == g_library && header->code == NM_RCLICK) {
@@ -450,6 +441,15 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         }
         break;
     }
+    case WM_COMMAND:
+        if (LOWORD(wParam) == IDC_SEARCH && HIWORD(wParam) == EN_CHANGE) {
+            RefreshLibrary();
+            return 0;
+        }
+        if (LOWORD(wParam) == IDC_FAVORITES_ONLY && HIWORD(wParam) == BN_CLICKED) {
+            RefreshLibrary();
+            return 0;
+        }
         switch (LOWORD(wParam)) {
         case ID_FILE_ADD_FOLDER: ChooseGameFolder(window); return 0;
         case ID_FILE_REFRESH: RefreshLibrary(); return 0;
