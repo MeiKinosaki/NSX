@@ -42,6 +42,7 @@ constexpr UINT IDC_LIBRARY = 2001;
 constexpr UINT IDC_STATUS = 2002;
 constexpr UINT IDC_SEARCH = 2003;
 constexpr UINT IDC_FAVORITES_ONLY = 2004;
+constexpr UINT IDC_FORMAT_FILTER = 2005;
 constexpr UINT ID_GAME_START = 3001;
 constexpr UINT ID_GAME_FAVORITE = 3002;
 constexpr UINT ID_GAME_OPEN_LOCATION = 3003;
@@ -53,6 +54,7 @@ HWND g_status = nullptr;
 HWND g_toolbar = nullptr;
 HWND g_search = nullptr;
 HWND g_favoritesOnly = nullptr;
+HWND g_formatFilter = nullptr;
 bool g_showStatus = true;
 bool g_showToolbar = true;
 std::vector<std::wstring> g_gameFolders;
@@ -175,6 +177,15 @@ void AddGameFile(const std::filesystem::directory_entry& entry) {
     const std::wstring extension = UpperExtension(path);
     if (!ContainsInsensitive(filename, g_searchText) &&
         !ContainsInsensitive(fullPath, g_searchText)) return;
+    if (g_formatFilter) {
+        const LRESULT selectedFormat = SendMessageW(g_formatFilter, CB_GETCURSEL, 0, 0);
+        if (selectedFormat > 0) {
+            wchar_t selectedText[16]{};
+            SendMessageW(g_formatFilter, CB_GETLBTEXT, selectedFormat,
+                         reinterpret_cast<LPARAM>(selectedText));
+            if (_wcsicmp(extension.c_str(), selectedText) != 0) return;
+        }
+    }
     if (g_favoritesOnly && SendMessageW(g_favoritesOnly, BM_GETCHECK, 0, 0) == BST_CHECKED &&
         !IsFavorite(fullPath)) return;
     LVITEMW item{};
@@ -443,6 +454,14 @@ void CreateLibrary(HWND window) {
         WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
         370, 0, 160, 28, window, reinterpret_cast<HMENU>(IDC_FAVORITES_ONLY),
         GetModuleHandleW(nullptr), nullptr);
+    g_formatFilter = CreateWindowExW(0, WC_COMBOBOXW, L"",
+        WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
+        0, 0, 150, 240, window, reinterpret_cast<HMENU>(IDC_FORMAT_FILTER),
+        GetModuleHandleW(nullptr), nullptr);
+    const wchar_t* formats[] = { L"Todos os formatos", L".NSP", L".XCI", L".NCA", L".NRO", L".NSZ", L".XCZ" };
+    for (const auto* format : formats)
+        SendMessageW(g_formatFilter, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(format));
+    SendMessageW(g_formatFilter, CB_SETCURSEL, 0, 0);
     g_library = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
         WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
         0, 0, 0, 0, window, reinterpret_cast<HMENU>(IDC_LIBRARY),
@@ -483,8 +502,9 @@ void Layout(HWND window) {
     }
     const int searchTop = top;
     if (g_search) MoveWindow(g_search, 12, searchTop + 8, client.right > 600 ? 420 : client.right - 190, 28, TRUE);
-    if (g_favoritesOnly) MoveWindow(g_favoritesOnly, client.right > 600 ? 444 : client.right - 170, searchTop + 8, 160, 28, TRUE);
-    if (g_library) MoveWindow(g_library, 0, top + 44, client.right, client.bottom - top - bottom - 44, TRUE);
+    if (g_favoritesOnly) MoveWindow(g_favoritesOnly, client.right > 760 ? 444 : client.right - 170, searchTop + 8, 160, 28, TRUE);
+    if (g_formatFilter) MoveWindow(g_formatFilter, client.right > 760 ? 620 : 8, searchTop + 40, 150, 260, TRUE);
+    if (g_library) MoveWindow(g_library, 0, top + 76, client.right, client.bottom - top - bottom - 76, TRUE);
 }
 
 LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -545,6 +565,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             return 0;
         }
         if (LOWORD(wParam) == IDC_FAVORITES_ONLY && HIWORD(wParam) == BN_CLICKED) {
+            RefreshLibrary();
+            return 0;
+        }
+        if (LOWORD(wParam) == IDC_FORMAT_FILTER && HIWORD(wParam) == CBN_SELCHANGE) {
             RefreshLibrary();
             return 0;
         }
