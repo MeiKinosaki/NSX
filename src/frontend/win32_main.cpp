@@ -128,6 +128,8 @@ void LoadFavorites() {
     }
 }
 
+void RefreshLibrary();
+
 bool IsFavorite(const std::wstring& path) {
     for (const auto& item : g_favorites)
         if (_wcsicmp(item.c_str(), path.c_str()) == 0) return true;
