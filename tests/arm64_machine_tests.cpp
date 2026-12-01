@@ -23,6 +23,24 @@ int main() {
     assert(machine.State().pc == 0x20 && machine.State().halted);
     assert(machine.Step() == MachineStepResult::Halted);
 
+    Arm64Machine loadStore(64);
+    loadStore.State().x[0]=0x1122334455667788ull;
+    loadStore.State().x[1]=24;
+    assert(loadStore.Memory().Write32(0,0xF9000420u)); // STR X0,[X1,#8]
+    assert(loadStore.Memory().Write32(4,0xF9400422u)); // LDR X2,[X1,#8]
+    assert(loadStore.Step()==MachineStepResult::Executed);
+    std::uint64_t stored=0;
+    assert(loadStore.Memory().Read64(32,stored) && stored==0x1122334455667788ull);
+    assert(loadStore.Step()==MachineStepResult::Executed);
+    assert(loadStore.State().x[2]==0x1122334455667788ull);
+
+    Arm64Machine dataFault(16);
+    dataFault.State().x[1]=15;
+    dataFault.State().x[2]=0xCAFEBABEull;
+    assert(dataFault.Memory().Write32(0,0xF9400422u));
+    assert(dataFault.Step()==MachineStepResult::MemoryFault);
+    assert(dataFault.State().pc==0 && dataFault.State().x[2]==0xCAFEBABEull);
+
     Arm64Machine badFetch(4);
     badFetch.State().pc = 4;
     assert(badFetch.Step() == MachineStepResult::MemoryFault);
