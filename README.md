@@ -28,7 +28,7 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 | Propriedades básicas do arquivo | Implementadas |
 | Iniciar/pausar/parar emulação | Não implementado |
 | Leitura/validação dos formatos de jogo | Não implementada |
-| CPU ARM64, memória/MMU e kernel Horizon | Não implementados |
+| CPU ARM64 completa, memória/MMU e kernel Horizon | Não implementados; existe apenas um interpretador inicial limitado |
 | GPU/renderer, áudio e controles emulados | Não implementados |
 | Save states, capas e download de metadados | Não implementados |
 | Núcleo ARM64 inicial | Implementado parcialmente: NOP, MOVZ, ADD/SUB imediato, B e RET; subset experimental |\n| Testes unitários ARM64 | Criados; aguardando execução automatizada |\n| Execução de jogos | Não implementada nem comprovada |
