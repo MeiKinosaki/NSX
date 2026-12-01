@@ -20,12 +20,19 @@ struct Arm64State {
     bool c = false;
     bool v = false;
     bool halted = false;
+    std::uint64_t vbar_el1 = 0;
+    std::uint64_t elr_el1 = 0;
+    std::uint64_t spsr_el1 = 0;
+    std::uint64_t esr_el1 = 0;
+    std::uint64_t far_el1 = 0;
+    unsigned current_el = 0;
 };
 
 class Arm64Interpreter {
 public:
     explicit Arm64Interpreter(Arm64State& state) noexcept : state_(state) {}
     StepResult Execute(std::uint32_t instruction) noexcept;
+    void EnterSynchronousException(std::uint32_t exceptionClass, std::uint64_t faultAddress = 0) noexcept;
 
 private:
     Arm64State& state_;
