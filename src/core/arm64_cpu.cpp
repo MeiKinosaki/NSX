@@ -74,6 +74,14 @@ StepResult Arm64Interpreter::Execute(std::uint32_t i) noexcept {
   unsigned rn=(i>>5)&31u;if(rn==31){state_.pc=old;return StepResult::UnsupportedInstruction;}
   state_.pc=state_.x[rn];return StepResult::Executed;
  }
+ if((i&0xFFFFFC1Fu)==0xD69F0000u){ // ERET
+  if(state_.current_el==0){state_.pc=old;return StepResult::UnsupportedInstruction;}
+  const std::uint64_t saved=state_.spsr_el1;
+  state_.n=(saved&(1ull<<31))!=0; state_.z=(saved&(1ull<<30))!=0;
+  state_.c=(saved&(1ull<<29))!=0; state_.v=(saved&(1ull<<28))!=0;
+  state_.current_el=static_cast<unsigned>((saved>>2)&3u);
+  state_.pc=state_.elr_el1; return StepResult::Executed;
+ }
  if((i&RET_MASK)==RET){
   unsigned rn=(i>>5)&31u;state_.pc=rn==31?0:state_.x[rn];return StepResult::Executed;
  }
