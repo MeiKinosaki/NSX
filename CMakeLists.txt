@@ -7,6 +7,7 @@ endif()
 
 add_library(nsx_cpu STATIC
   src/core/arm64_cpu.cpp
+  src/core/arm64_exceptions.cpp
   src/core/arm64_memory.cpp
   src/core/arm64_machine.cpp
 )
