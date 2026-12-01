@@ -48,7 +48,7 @@ A implementação será modular: núcleo, CPU ARM64, memória/MMU, kernel e serv
 
 ## Build e validação
 
-O CMake configura o executável Win32 e bibliotecas/testes iniciais do núcleo. A existência dessa configuração não comprova compilação bem-sucedida. A existência dessa configuração não comprova uma compilação bem-sucedida. A build da revisão mais recente, a execução manual no Windows, o pacote portátil e testes em hardware com 4 GB de RAM ainda precisam ser validados.
+O CMake configura o executável Win32 e bibliotecas/testes iniciais do núcleo. A existência dessa configuração não comprova uma compilação bem-sucedida. A build da revisão mais recente, a execução manual no Windows, o pacote portátil e testes em hardware com 4 GB de RAM ainda precisam ser validados.
 
 ## Formatos
 
