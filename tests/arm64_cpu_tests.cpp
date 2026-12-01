@@ -35,7 +35,7 @@ int main() {
     assert(cpu.Execute(0x12800000u) == StepResult::UnsupportedInstruction); // MOVN is not implemented
     assert(state.pc == branchPc);
     assert(cpu.Execute(0xFFFFFFFFu) == StepResult::UnsupportedInstruction);
-    assert(state.pc == oldPc);
+    assert(state.pc == branchPc);
 
     state.x[30] = 0x1000;
     assert(cpu.Execute(0xD65F03C0u) == StepResult::Halted); // RET
