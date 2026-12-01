@@ -89,8 +89,9 @@ StepResult Arm64Interpreter::Execute(std::uint32_t instruction) noexcept {
     }
 
     if ((instruction & kBranchMask) == kBranch) {
-        std::int64_t offset = static_cast<std::int32_t>(instruction << 6) >> 4;
-        state_.pc = oldPc + offset;
+        std::int64_t immediate = static_cast<std::int64_t>(instruction & 0x03FFFFFFu);
+        if ((immediate & (1ll << 25)) != 0) immediate -= (1ll << 26);
+        state_.pc = oldPc + immediate * 4;
         return StepResult::Executed;
     }
 
