@@ -2,108 +2,81 @@
 
 namespace nsx::cpu {
 namespace {
-constexpr std::uint32_t kNop = 0xD503201Fu;
-constexpr std::uint32_t kAddSubImmediateMask = 0x1F000000u;
-constexpr std::uint32_t kAddSubImmediate = 0x11000000u;
-constexpr std::uint32_t kMoveWideMask = 0x7F800000u;
-constexpr std::uint32_t kMovz = 0x52800000u;
-constexpr std::uint32_t kBranchMask = 0xFC000000u;
-constexpr std::uint32_t kBranch = 0x14000000u;
-constexpr std::uint32_t kRetMask = 0xFFFFFC1Fu;
-constexpr std::uint32_t kRet = 0xD65F0000u;
+constexpr std::uint32_t NOP=0xD503201Fu, ADD_MASK=0x1F000000u, ADD_IMM=0x11000000u;
+constexpr std::uint32_t MOV_MASK=0x7F800000u, MOVZ=0x52800000u, BR_MASK=0xFC000000u;
+constexpr std::uint32_t B=0x14000000u, BL=0x94000000u, RET_MASK=0xFFFFFC1Fu, RET=0xD65F0000u;
+constexpr std::uint32_t BR_REG=0xD61F0000u, BCOND_MASK=0xFF000010u, BCOND=0x54000000u;
+constexpr std::uint32_t CB_MASK=0x7E000000u, CBZ=0x34000000u;
+std::int64_t SX(std::uint64_t v,unsigned bits) noexcept {
+ const std::uint64_t sign=std::uint64_t{1}<<(bits-1);
+ return static_cast<std::int64_t>((v^sign)-sign);
 }
-
-std::uint64_t Arm64Interpreter::ReadRegister(const Arm64State& state, unsigned index,
-                                             bool is64, bool useSp) noexcept {
-    if (index == 31) return useSp ? state.sp : 0;
-    const auto value = state.x[index];
-    return is64 ? value : static_cast<std::uint32_t>(value);
+bool Cond(const Arm64State&s,unsigned c) noexcept {
+ switch(c){case 0:return s.z;case 1:return !s.z;case 2:return s.c;case 3:return !s.c;
+ case 4:return s.n;case 5:return !s.n;case 6:return s.v;case 7:return !s.v;
+ case 8:return s.c&&!s.z;case 9:return !s.c||s.z;case 10:return s.n==s.v;
+ case 11:return s.n!=s.v;case 12:return !s.z&&(s.n==s.v);case 13:return s.z||(s.n!=s.v);
+ case 14:return true;default:return false;}
 }
-
-void Arm64Interpreter::WriteRegister(Arm64State& state, unsigned index, std::uint64_t value,
-                                     bool is64, bool useSp) noexcept {
-    if (index == 31) {
-        if (useSp) state.sp = is64 ? value : static_cast<std::uint32_t>(value);
-        return; // Register 31 is XZR/WZR for these instruction forms.
-    }
-    state.x[index] = is64 ? value : static_cast<std::uint32_t>(value);
 }
-
-void Arm64Interpreter::SetNz(std::uint64_t value, bool is64) noexcept {
-    if (!is64) value = static_cast<std::uint32_t>(value);
-    state_.n = is64 ? ((value >> 63) != 0) : ((value >> 31) != 0);
-    state_.z = value == 0;
+std::uint64_t Arm64Interpreter::ReadRegister(const Arm64State&s,unsigned i,bool wide,bool sp) noexcept {
+ if(i==31)return sp?s.sp:0; return wide?s.x[i]:static_cast<std::uint32_t>(s.x[i]);
 }
-
-StepResult Arm64Interpreter::Execute(std::uint32_t instruction) noexcept {
-    if (state_.halted) return StepResult::Halted;
-
-    const std::uint64_t oldPc = state_.pc;
-    state_.pc += 4;
-
-    if (instruction == kNop) return StepResult::Executed;
-
-    if ((instruction & kMoveWideMask) == kMovz) {
-        const bool is64 = (instruction >> 31) != 0;
-        const unsigned hw = (instruction >> 21) & 0x3u;
-        if (!is64 && hw > 1) { state_.pc = oldPc; return StepResult::UnsupportedInstruction; }
-        const unsigned rd = instruction & 0x1Fu;
-        const std::uint64_t imm = (instruction >> 5) & 0xFFFFu;
-        const std::uint64_t value = imm << (hw * 16u);
-        WriteRegister(state_, rd, value, is64, false);
-        return StepResult::Executed;
-    }
-
-    if ((instruction & kAddSubImmediateMask) == kAddSubImmediate) {
-        const bool is64 = (instruction >> 31) != 0;
-        const bool subtract = ((instruction >> 30) & 1u) != 0;
-        const bool setFlags = ((instruction >> 29) & 1u) != 0;
-        const unsigned shift = (instruction >> 22) & 1u;
-        const std::uint64_t immediate = ((instruction >> 10) & 0xFFFu) << (shift ? 12u : 0u);
-        const unsigned rn = (instruction >> 5) & 0x1Fu;
-        const unsigned rd = instruction & 0x1Fu;
-        const bool useSp = !setFlags;
-        const std::uint64_t lhs = ReadRegister(state_, rn, is64, useSp);
-        const std::uint64_t rhs = immediate;
-        const std::uint64_t result = subtract ? lhs - rhs : lhs + rhs;
-        const std::uint64_t masked = is64 ? result : static_cast<std::uint32_t>(result);
-        WriteRegister(state_, rd, masked, is64, useSp);
-        if (setFlags) {
-            SetNz(masked, is64);
-            if (is64) {
-                state_.c = subtract ? lhs >= rhs : result < lhs;
-                state_.v = subtract
-                    ? (((lhs ^ rhs) & (lhs ^ result) & (1ull << 63)) != 0)
-                    : (((~(lhs ^ rhs)) & (lhs ^ result) & (1ull << 63)) != 0);
-            } else {
-                const auto a = static_cast<std::uint32_t>(lhs);
-                const auto b = static_cast<std::uint32_t>(rhs);
-                const auto r = static_cast<std::uint32_t>(result);
-                state_.c = subtract ? a >= b : result > 0xFFFFFFFFull;
-                state_.v = subtract
-                    ? (((a ^ b) & (a ^ r) & 0x80000000u) != 0)
-                    : (((~(a ^ b)) & (a ^ r) & 0x80000000u) != 0);
-            }
-        }
-        return StepResult::Executed;
-    }
-
-    if ((instruction & kBranchMask) == kBranch) {
-        std::int64_t immediate = static_cast<std::int64_t>(instruction & 0x03FFFFFFu);
-        if ((immediate & (1ll << 25)) != 0) immediate -= (1ll << 26);
-        state_.pc = oldPc + immediate * 4;
-        return StepResult::Executed;
-    }
-
-    if ((instruction & kRetMask) == kRet) {
-        const unsigned rn = (instruction >> 5) & 0x1Fu;
-        state_.pc = rn == 31 ? 0 : state_.x[rn];
-        state_.halted = true;
-        return StepResult::Halted;
-    }
-
-    state_.pc = oldPc;
-    return StepResult::UnsupportedInstruction;
+void Arm64Interpreter::WriteRegister(Arm64State&s,unsigned i,std::uint64_t v,bool wide,bool sp) noexcept {
+ if(i==31){if(sp)s.sp=wide?v:static_cast<std::uint32_t>(v);return;}
+ s.x[i]=wide?v:static_cast<std::uint32_t>(v);
 }
-
+void Arm64Interpreter::SetNz(std::uint64_t v,bool wide) noexcept {
+ if(!wide)v=static_cast<std::uint32_t>(v);
+ state_.n=wide?((v>>63)!=0):((v>>31)!=0);state_.z=v==0;
+}
+StepResult Arm64Interpreter::Execute(std::uint32_t i) noexcept {
+ if(state_.halted)return StepResult::Halted;
+ const std::uint64_t old=state_.pc;state_.pc+=4;
+ if(i==NOP)return StepResult::Executed;
+ if((i&MOV_MASK)==MOVZ){
+  bool wide=(i>>31)!=0;unsigned hw=(i>>21)&3u;
+  if(!wide&&hw>1){state_.pc=old;return StepResult::UnsupportedInstruction;}
+  auto imm=static_cast<std::uint64_t>((i>>5)&0xFFFFu);
+  WriteRegister(state_,i&31u,imm<<(hw*16u),wide,false);return StepResult::Executed;
+ }
+ if((i&ADD_MASK)==ADD_IMM){
+  bool wide=(i>>31)!=0,sub=((i>>30)&1u)!=0,flags=((i>>29)&1u)!=0;
+  unsigned shift=(i>>22)&1u,rn=(i>>5)&31u,rd=i&31u;
+  std::uint64_t rhs=static_cast<std::uint64_t>((i>>10)&0xFFFu)<<(shift?12u:0u);
+  std::uint64_t lhs=ReadRegister(state_,rn,wide,!flags),res=sub?lhs-rhs:lhs+rhs;
+  std::uint64_t val=wide?res:static_cast<std::uint32_t>(res);
+  WriteRegister(state_,rd,val,wide,!flags);
+  if(flags){SetNz(val,wide);if(wide){
+   state_.c=sub?lhs>=rhs:res<lhs;
+   state_.v=sub?(((lhs^rhs)&(lhs^res)&(1ull<<63))!=0):(((~(lhs^rhs))&(lhs^res)&(1ull<<63))!=0);
+  }else{auto a=static_cast<std::uint32_t>(lhs),b=static_cast<std::uint32_t>(rhs),r=static_cast<std::uint32_t>(res);
+   state_.c=sub?a>=b:res>0xFFFFFFFFull;
+   state_.v=sub?(((a^b)&(a^r)&0x80000000u)!=0):(((~(a^b))&(a^r)&0x80000000u)!=0);
+  }}return StepResult::Executed;
+ }
+ if((i&BR_MASK)==B||(i&BR_MASK)==BL){
+  if((i&BR_MASK)==BL)state_.x[30]=old+4;
+  state_.pc=old+SX(i&0x03FFFFFFu,26)*4;return StepResult::Executed;
+ }
+ if((i&BCOND_MASK)==BCOND){
+  unsigned c=i&15u;if(c==15){state_.pc=old;return StepResult::UnsupportedInstruction;}
+  if(Cond(state_,c))state_.pc=old+SX((i>>5)&0x7FFFFu,19)*4;
+  return StepResult::Executed;
+ }
+ if((i&CB_MASK)==CBZ){
+  bool wide=(i>>31)!=0,nonzero=((i>>24)&1u)!=0;unsigned rt=i&31u;
+  auto value=ReadRegister(state_,rt,wide,false);
+  if((value!=0)==nonzero)state_.pc=old+SX((i>>5)&0x7FFFFu,19)*4;
+  return StepResult::Executed;
+ }
+ if((i&RET_MASK)==BR_REG){
+  unsigned rn=(i>>5)&31u;if(rn==31){state_.pc=old;return StepResult::UnsupportedInstruction;}
+  state_.pc=state_.x[rn];return StepResult::Executed;
+ }
+ if((i&RET_MASK)==RET){
+  unsigned rn=(i>>5)&31u;state_.pc=rn==31?0:state_.x[rn];return StepResult::Executed;
+ }
+ state_.pc=old;return StepResult::UnsupportedInstruction;
+}
 } // namespace nsx::cpu
