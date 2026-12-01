@@ -5,9 +5,9 @@ namespace {
 constexpr std::uint32_t kNop = 0xD503201Fu;
 constexpr std::uint32_t kAddSubImmediateMask = 0x1F000000u;
 constexpr std::uint32_t kAddSubImmediate = 0x11000000u;
-constexpr std::uint32_t kMoveWideMask = 0x1F800000u;
-constexpr std::uint32_t kMovz = 0x12800000u;
-constexpr std::uint32_t kBranchMask = 0x7C000000u;
+constexpr std::uint32_t kMoveWideMask = 0x7F800000u;
+constexpr std::uint32_t kMovz = 0x52800000u;
+constexpr std::uint32_t kBranchMask = 0xFC000000u;
 constexpr std::uint32_t kBranch = 0x14000000u;
 constexpr std::uint32_t kRetMask = 0xFFFFFC1Fu;
 constexpr std::uint32_t kRet = 0xD65F0000u;
