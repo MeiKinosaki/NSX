@@ -218,7 +218,23 @@ int CALLBACK CompareLibraryItems(LPARAM left, LPARAM right, LPARAM) {
     wchar_t rightText[2048]{};
     ListView_GetItemText(g_library, a, g_sortColumn, leftText, static_cast<int>(std::size(leftText)));
     ListView_GetItemText(g_library, b, g_sortColumn, rightText, static_cast<int>(std::size(rightText)));
-    int result = _wcsicmp(leftText, rightText);
+    int result = 0;
+    if (g_sortColumn == 3) {
+        wchar_t leftPath[32768]{};
+        wchar_t rightPath[32768]{};
+        ListView_GetItemText(g_library, a, 2, leftPath, static_cast<int>(std::size(leftPath)));
+        ListView_GetItemText(g_library, b, 2, rightPath, static_cast<int>(std::size(rightPath)));
+        std::error_code leftError, rightError;
+        const auto leftSize = std::filesystem::file_size(leftPath, leftError);
+        const auto rightSize = std::filesystem::file_size(rightPath, rightError);
+        if (leftError && rightError) result = 0;
+        else if (leftError) result = 1;
+        else if (rightError) result = -1;
+        else if (leftSize < rightSize) result = -1;
+        else if (leftSize > rightSize) result = 1;
+    } else {
+        result = _wcsicmp(leftText, rightText);
+    }
     return g_sortAscending ? result : -result;
 }
 
