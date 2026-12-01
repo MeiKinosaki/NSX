@@ -31,11 +31,11 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 | CPU ARM64, memória/MMU e kernel Horizon | Não implementados |
 | GPU/renderer, áudio e controles emulados | Não implementados |
 | Save states, capas e download de metadados | Não implementados |
-| Execução de jogos | Não implementada nem comprovada |
+| Núcleo ARM64 inicial | Implementado parcialmente: NOP, MOVZ, ADD/SUB imediato, B e RET; subset experimental |\n| Testes unitários ARM64 | Criados; aguardando execução automatizada |\n| Execução de jogos | Não implementada nem comprovada |
 
 ## Arquitetura planejada
 
-A implementação será modular: núcleo, CPU ARM64, memória/MMU, kernel e serviços, GPU/renderer, áudio, sistema de arquivos, carregador, entrada, interface e testes. Os módulos de emulação ainda precisam ser criados e integrados ao build.
+A implementação será modular: núcleo, CPU ARM64, memória/MMU, kernel e serviços, GPU/renderer, áudio, sistema de arquivos, carregador, entrada, interface e testes. O módulo inicial da CPU foi integrado ao CMake, com suporte experimental a um conjunto muito pequeno de instruções AArch64. Ele ainda não é uma CPU completa: não há memória/instruction fetch, exceções, interrupções, SIMD/FP, MMU ou integração com o sistema do Switch.
 
 ## Build e validação
 
