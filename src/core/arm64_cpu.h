@@ -9,6 +9,7 @@ enum class StepResult {
     Executed,
     Halted,
     UnsupportedInstruction,
+    MemoryFault,
 };
 
 struct Arm64State {
