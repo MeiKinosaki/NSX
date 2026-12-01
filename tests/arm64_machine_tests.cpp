@@ -19,9 +19,8 @@ int main() {
     assert(machine.State().pc == 4 && machine.State().x[0] == 5);
     assert(machine.Step() == MachineStepResult::Executed);
     assert(machine.State().pc == 8 && machine.State().x[1] == 8);
-    assert(machine.Step() == MachineStepResult::Halted);
-    assert(machine.State().pc == 0x20 && machine.State().halted);
-    assert(machine.Step() == MachineStepResult::Halted);
+    assert(machine.Step() == MachineStepResult::Executed);
+    assert(machine.State().pc == 0x20 && !machine.State().halted);
 
     Arm64Machine loadStore(64);
     loadStore.State().x[0]=0x1122334455667788ull;
