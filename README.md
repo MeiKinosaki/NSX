@@ -1,8 +1,8 @@
-# NSX — Nintendo Switch 1 Emulator
+# NSX 0.2.0 — Nintendo Switch 1 Emulator
 
 Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em eficiência de memória e compatibilidade experimental com computadores modestos.
 
-> **Estado real:** protótipo inicial de interface Win32. A biblioteca reconhece extensões de arquivos e oferece algumas operações de organização; não existe ainda um núcleo de emulação, carregador de jogos ou execução de conteúdo.
+> **Estado real da versão 0.2.0:** protótipo de interface Win32 e núcleo AArch64 experimental. Há módulos iniciais de memória linear, busca/execução de algumas instruções, operações LDR/STR e desvios. Isso não constitui uma CPU completa, MMU, kernel Horizon ou emulador capaz de executar jogos.
 
 ## Objetivos
 
@@ -28,20 +28,27 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 | Propriedades básicas do arquivo | Implementadas |
 | Iniciar/pausar/parar emulação | Não implementado |
 | Leitura/validação dos formatos de jogo | Não implementada |
-| CPU ARM64 completa, memória/MMU e kernel Horizon | Não implementados; existe apenas um interpretador inicial limitado |
+| CPU ARM64 completa | Não implementada; existe um interpretador experimental com subconjunto limitado de instruções |
+| RAM linear experimental | Implementada; sem mapa físico do Switch ou MMU |
+| Busca/execução de instruções via máquina experimental | Implementada parcialmente |
+| LDR/STR escalares com imediato | Implementados parcialmente; cobertura limitada |
+| Desvios B/BL/BR/RET/B.cond/CBZ/CBNZ | Código implementado; validação automatizada pendente |
+| Entrada de exceção síncrona EL1 | Modelo simplificado; não representa toda a arquitetura ARM |
+| MMU, tradução de páginas e TLB | Não implementados |
+| Registradores de sistema completos, ERET e interrupções | Não implementados |
 | GPU/renderer, áudio e controles emulados | Não implementados |
 | Save states, capas e download de metadados | Não implementados |
-| Núcleo ARM64 inicial | Implementado parcialmente: NOP, MOVZ, ADD/SUB imediato, B e RET; subset experimental |
+| Núcleo ARM64 inicial | Implementação experimental parcial; não compatível ainda com software real do Switch |
 | Testes unitários ARM64 | Criados; aguardando execução automatizada |
 | Execução de jogos | Não implementada nem comprovada |
 
 ## Arquitetura planejada
 
-A implementação será modular: núcleo, CPU ARM64, memória/MMU, kernel e serviços, GPU/renderer, áudio, sistema de arquivos, carregador, entrada, interface e testes. O módulo inicial da CPU foi integrado ao CMake, com suporte experimental a um conjunto muito pequeno de instruções AArch64. Ele ainda não é uma CPU completa: não há memória/instruction fetch, exceções, interrupções, SIMD/FP, MMU ou integração com o sistema do Switch.
+A implementação será modular: núcleo, CPU ARM64, memória/MMU, kernel e serviços, GPU/renderer, áudio, sistema de arquivos, carregador, entrada, interface e testes. O núcleo experimental inclui uma região RAM linear, fetch de instruções e um subconjunto de instruções AArch64. A entrada de exceção EL1 é simplificada. Não há ainda SIMD/FP, MMU, interrupções completas ou integração com o sistema do Switch.
 
 ## Build e validação
 
-O CMake atual cria somente o executável Win32 NSX a partir de src/frontend/win32_main.cpp. A existência dessa configuração não comprova uma compilação bem-sucedida. A build da revisão mais recente, a execução manual no Windows, o pacote portátil e testes em hardware com 4 GB de RAM ainda precisam ser validados.
+O CMake configura o executável Win32 e bibliotecas/testes iniciais do núcleo. A existência dessa configuração não comprova compilação bem-sucedida. A existência dessa configuração não comprova uma compilação bem-sucedida. A build da revisão mais recente, a execução manual no Windows, o pacote portátil e testes em hardware com 4 GB de RAM ainda precisam ser validados.
 
 ## Formatos
 
@@ -58,3 +65,8 @@ O usuário deve utilizar somente jogos, firmware e chaves obtidos legalmente de 
 ## Licença
 
 Consulte [LICENSE](LICENSE).
+
+## Histórico de versões
+
+- **0.2.0** — núcleo ARM64 experimental: memória linear, ciclo inicial de fetch/execute, subset de LDR/STR e desvios, estado/entrada simplificada de exceção EL1. Build e testes ainda não validados nesta revisão.
+- **0.1.0** — protótipo inicial da interface e biblioteca.
