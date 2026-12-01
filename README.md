@@ -1,50 +1,57 @@
-# NSX — Nintendo Switch Emulator
+# NSX — Nintendo Switch 1 Emulator
 
-Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em eficiência de memória e compatibilidade com computadores modestos.
+Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em eficiência de memória e compatibilidade experimental com computadores modestos.
 
-> **Estado atual:** fase de estruturação e especificação. A interface, os subsistemas de emulação, a compilação e a compatibilidade ainda não estão implementados ou validados.
+> **Estado real:** protótipo inicial de interface Win32. A biblioteca reconhece extensões de arquivos e oferece algumas operações de organização; não existe ainda um núcleo de emulação, carregador de jogos ou execução de conteúdo.
 
 ## Objetivos
 
 - Windows 10/11 de 64 bits.
-- Meta de funcionamento em computadores com até 4 GB de RAM; isso é uma meta de otimização, não uma garantia de que todos os jogos funcionarão.
+- Meta de otimização para computadores com até 4 GB de RAM; não é garantia de desempenho ou compatibilidade.
 - AVX2 não obrigatório.
 - Distribuição portátil, sem instalador.
-- CPU ARMv8-A/AArch64, GPU NVIDIA Tegra X1 (Maxwell), memória, kernel/serviços, áudio, entrada e carregamento de conteúdo.
-- Compilação e testes automatizados via GitHub Actions sempre que possível.
+- CPU ARMv8-A/AArch64, GPU NVIDIA Tegra X1 (Maxwell), memória/MMU, kernel/serviços, áudio, entrada e carregamento de conteúdo.
+- Compilação e testes automatizados via GitHub Actions.
+
+## Estado implementado no código
+
+| Componente | Estado verificado no código |
+|---|---|
+| Janela principal Win32 | Implementada no protótipo |
+| Menus Arquivo/Emulação/Exibir/Opções/Ferramentas/Ajuda | Criados; várias ações ainda são avisos de recurso planejado |
+| Adicionar pastas e persistir lista | Implementado |
+| Varredura recursiva de extensões NSP, XCI, NCA, NRO, NSZ e XCZ | Implementada; apenas reconhecimento de extensão |
+| Pesquisa por nome/caminho | Implementada |
+| Filtro por formato | Implementado |
+| Favoritos persistentes | Implementados |
+| Ordenação por colunas | Implementada |
+| Propriedades básicas do arquivo | Implementadas |
+| Iniciar/pausar/parar emulação | Não implementado |
+| Leitura/validação dos formatos de jogo | Não implementada |
+| CPU ARM64, memória/MMU e kernel Horizon | Não implementados |
+| GPU/renderer, áudio e controles emulados | Não implementados |
+| Save states, capas e download de metadados | Não implementados |
+| Execução de jogos | Não implementada nem comprovada |
+
+## Arquitetura planejada
+
+A implementação será modular: núcleo, CPU ARM64, memória/MMU, kernel e serviços, GPU/renderer, áudio, sistema de arquivos, carregador, entrada, interface e testes. Os módulos de emulação ainda precisam ser criados e integrados ao build.
+
+## Build e validação
+
+O CMake atual cria somente o executável Win32 NSX a partir de src/frontend/win32_main.cpp. A existência dessa configuração não comprova uma compilação bem-sucedida. A build da revisão mais recente, a execução manual no Windows, o pacote portátil e testes em hardware com 4 GB de RAM ainda precisam ser validados.
+
+## Formatos
+
+As extensões atualmente identificadas pela biblioteca são NSP, XCI, NCA, NRO, NSZ e XCZ. O NSX ainda não interpreta esses formatos, não valida chaves/firmware e não inicializa jogos.
 
 ## Interface e menus
 
-O NSX terá uma interface completa, com organização de menus inspirada nas funções comuns dos emuladores de Nintendo Switch para PC (sem copiar código, marcas visuais ou recursos proprietários). A lista funcional está em [docs/MENUS.md](docs/MENUS.md).
+O escopo completo da interface está documentado em [docs/MENUS.md](docs/MENUS.md). Os itens existentes no menu que ainda não têm implementação devem ser tratados como planejados, não como recursos funcionais.
 
-Menus planejados:
-- Arquivo
-- Emulação
-- Exibir
-- Opções
-- Ferramentas
-- Ajuda
+## Uso legal
 
-A biblioteca também terá ações por jogo, propriedades, capas, filtros, favoritos, caminhos de conteúdo e indicadores de compatibilidade.
-
-## Estrutura de desenvolvimento
-
-A arquitetura será modular: núcleo, CPU ARM64, memória/MMU, kernel e serviços, GPU/renderer, áudio, sistema de arquivos, carregador, entrada, interface e testes.
-
-## Progresso
-
-| Área | Estado |
-|---|---|
-| Repositório e identidade | Criados |
-| Especificação da interface | Em documentação |
-| Código do emulador | Ainda não implementado |
-| Compilação Windows | Não validada |
-| Testes | Não executados |
-| Build portátil | Não disponível |
-
-## Aviso
-
-O usuário deve utilizar somente jogos, firmware e chaves obtidos legalmente de seu próprio console. O NSX não incluirá jogos, firmware ou chaves protegidos por direitos autorais.
+O usuário deve utilizar somente jogos, firmware e chaves obtidos legalmente de seu próprio console. O NSX não inclui nem distribui jogos, firmware ou chaves protegidos por direitos autorais.
 
 ## Licença
 
