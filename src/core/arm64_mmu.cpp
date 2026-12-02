@@ -22,7 +22,7 @@ TranslationResult Arm64Mmu::Translate(std::uint64_t va,AccessType access) const 
  if(!allowed) return {false,0,MmuFault::PermissionDenied};
  return {true,it->second.physicalBase+(va&(PageSize-1)),MmuFault::None};
 }
-void Arm64Mmu::InvalidateAll() noexcept { mappings_.clear(); descriptors_.clear(); ttbr0_=0; }
+void Arm64Mmu::InvalidateAll() noexcept { mappings_.clear(); descriptors_.clear(); InvalidateTlb(); ttbr0_=0; }\nvoid Arm64Mmu::InvalidateTlb() noexcept { tlb_.clear(); }\nstd::size_t Arm64Mmu::TlbEntryCount() const noexcept { return tlb_.size(); }
 std::size_t Arm64Mmu::MappingCount() const noexcept { return mappings_.size(); }
 bool Arm64Mmu::WriteTableEntry(std::uint64_t base,unsigned index,std::uint64_t descriptor) {
  if((base&(PageSize-1))||index>=512) return false;
@@ -34,7 +34,7 @@ void Arm64Mmu::ClearTableEntry(std::uint64_t base,unsigned index) {
 }
 TranslationResult Arm64Mmu::Walk(std::uint64_t va,AccessType access,bool unprivileged) const {
  if((va>>48)!=0) return {false,0,MmuFault::AddressSize};
- std::uint64_t table=ttbr0_;
+ const std::uint64_t key=((va>>12)<<3)|(static_cast<std::uint64_t>(access)<<1)|(unprivileged?1ull:0ull);\n const auto cached=tlb_.find(key);\n if(cached!=tlb_.end()) { auto hit=cached->second; hit.physicalAddress+=(va&(PageSize-1)); return hit; }\n std::uint64_t table=ttbr0_;
  if(table==0) return {false,0,MmuFault::Unmapped};
  for(unsigned level=0;level<4;++level) {
   const unsigned index=static_cast<unsigned>((va>>kShifts[level])&0x1FFu);
@@ -54,7 +54,7 @@ TranslationResult Arm64Mmu::Walk(std::uint64_t va,AccessType access,bool unprivi
   if(access==AccessType::Write && readOnly) return {false,0,MmuFault::PermissionDenied};
   if(access==AccessType::Execute && ((unprivileged&&(d&kUxn))||(!unprivileged&&(d&kPxn))))
    return {false,0,MmuFault::PermissionDenied};
-  return {true,outputBase+(va&offsetMask),MmuFault::None};
+  const std::uint64_t physical=outputBase+(va&offsetMask);\n  TranslationResult result{true,physical,MmuFault::None};\n  result.physicalAddress-=va&(PageSize-1);\n  tlb_[key]=result;\n  result.physicalAddress=physical;\n  return result;
  }
  return {false,0,MmuFault::InvalidDescriptor};
 }
