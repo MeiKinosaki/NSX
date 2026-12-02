@@ -18,9 +18,11 @@ public:
  bool MapPage(std::uint64_t virtualBase,std::uint64_t physicalBase,PagePermissions permissions);
  bool UnmapPage(std::uint64_t virtualBase);
  TranslationResult Translate(std::uint64_t virtualAddress,AccessType access) const;
- void InvalidateAll() noexcept;\n void InvalidateTlb() noexcept;\n std::size_t TlbEntryCount() const noexcept;
+ void InvalidateAll() noexcept;
+ void InvalidateTlb() noexcept;
+ std::size_t TlbEntryCount() const noexcept;
  std::size_t MappingCount() const noexcept;
- void SetTtbr0(std::uint64_t tableBase) noexcept { ttbr0_=tableBase & AddressMask; }
+ void SetTtbr0(std::uint64_t tableBase) noexcept { ttbr0_=tableBase & AddressMask; InvalidateTlb(); }
  std::uint64_t Ttbr0() const noexcept { return ttbr0_; }
  bool WriteTableEntry(std::uint64_t tableBase,unsigned index,std::uint64_t descriptor);
  void ClearTableEntry(std::uint64_t tableBase,unsigned index);
@@ -29,6 +31,7 @@ private:
  struct Mapping { std::uint64_t physicalBase; PagePermissions permissions; };
  std::unordered_map<std::uint64_t,Mapping> mappings_;
  std::unordered_map<std::uint64_t,std::uint64_t> descriptors_;
- mutable std::unordered_map<std::uint64_t,TranslationResult> tlb_;\n std::uint64_t ttbr0_=0;
+ mutable std::unordered_map<std::uint64_t,TranslationResult> tlb_;
+ std::uint64_t ttbr0_=0;
 };
 } // namespace nsx::memory
