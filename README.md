@@ -1,8 +1,8 @@
-# NSX 0.4.0 — Nintendo Switch 1 Emulator
+# NSX 0.6.0 — Nintendo Switch 1 Emulator
 
 Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em eficiência de memória e compatibilidade experimental com computadores modestos.
 
-> **Estado real da versão 0.4.0:** protótipo de interface Win32 e núcleo AArch64 experimental. Há módulos iniciais de memória linear, busca/execução de algumas instruções, operações LDR/STR e desvios. Isso não constitui uma CPU completa, MMU, kernel Horizon ou emulador capaz de executar jogos.
+> **Estado real da versão 0.6.0:** protótipo de interface Win32 e núcleo AArch64 experimental. Há módulos iniciais de memória linear, busca/execução de algumas instruções, operações LDR/STR e desvios. Isso não constitui uma CPU completa, MMU, kernel Horizon ou emulador capaz de executar jogos.
 
 ## Objetivos
 
@@ -29,13 +29,15 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 | Iniciar/pausar/parar emulação | Não implementado |
 | Leitura/validação dos formatos de jogo | Não implementada |
 | CPU ARM64 completa | Não implementada; existe um interpretador experimental com subconjunto limitado de instruções |
-| RAM linear experimental | Implementada; sem mapa físico do Switch ou MMU |
+| RAM linear experimental | Implementada; sem mapa físico do Switch |
+| Mapeador de páginas | Tradução software de páginas de 4 KiB com permissões R/W/X |
+| Walker AArch64 experimental | Caminhada de tabelas de quatro níveis, descritores de tabela/página e bloco, TTBR0 configurável e verificações básicas de permissão; sem TLB e sem integração com a CPU |
 | Busca/execução de instruções via máquina experimental | Implementada parcialmente |
 | LDR/STR escalares com imediato | Implementados parcialmente; cobertura limitada |
 | Desvios B/BL/BR/RET/B.cond/CBZ/CBNZ | Código implementado; validação automatizada pendente |
 | MRS/MSR (CurrentEL, VBAR_EL1, ELR_EL1, SPSR_EL1, ESR_EL1, FAR_EL1, TPIDR_EL0) | Subconjunto experimental com checagem básica de EL1 |
 | Entrada de exceção síncrona EL1 | Modelo simplificado; não representa toda a arquitetura ARM |
-| MMU, tradução de páginas e TLB | Não implementados |
+| MMU ARMv8 completa e TLB hardware | Não implementados; há walker experimental de quatro níveis e mapeador software |
 | Registradores de sistema completos e interrupções | Não implementados; subset MRS/MSR experimental e ERET inicial implementados |
 | GPU/renderer, áudio e controles emulados | Não implementados |
 | Save states, capas e download de metadados | Não implementados |
@@ -69,6 +71,8 @@ Consulte [LICENSE](LICENSE).
 
 ## Histórico de versões
 
+- **0.6.0** — adiciona walker experimental AArch64 de quatro níveis, com suporte inicial a descritores de tabelas, páginas de 4 KiB e blocos, TTBR0 configurável e testes básicos de permissões. Ainda não é uma MMU ARMv8 completa; build/testes pendentes.
+- **0.5.0** — adiciona mapeador MMU experimental por páginas de 4 KiB, permissões R/W/X e operações map/unmap.
 - **0.4.0** — adiciona subset experimental de `MRS/MSR`, acesso a `CurrentEL`, `VBAR_EL1`, `ELR_EL1`, `SPSR_EL1`, `ESR_EL1`, `FAR_EL1` e `TPIDR_EL0`, com checagem básica de privilégio. Build e testes ainda não validados.
 - **0.3.0** — adiciona retorno de exceção `ERET` e corrige o teste de `RET` para refletir o retorno normal de fluxo.
 - **0.2.0** — núcleo ARM64 experimental: memória linear, ciclo inicial de fetch/execute, subset de LDR/STR e desvios, estado/entrada simplificada de exceção EL1.
