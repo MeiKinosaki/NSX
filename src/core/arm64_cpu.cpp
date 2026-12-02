@@ -34,6 +34,21 @@ StepResult Arm64Interpreter::Execute(std::uint32_t i) noexcept {
  if(state_.halted)return StepResult::Halted;
  const std::uint64_t old=state_.pc;state_.pc+=4;
  if(i==NOP)return StepResult::Executed;
+ // MRS/MSR: deliberately limited system-register subset.
+ const std::uint32_t sys=i&0xFFFFFFE0u;
+ const unsigned rt=i&31u;
+ if(sys==0xD5384240u){ WriteRegister(state_,rt,state_.current_el<<2,true,false); return StepResult::Executed; } // MRS CurrentEL
+ if(sys==0xD53BD040u){ WriteRegister(state_,rt,state_.tpidr_el0,true,false); return StepResult::Executed; }
+ if(sys==0xD53C4020u){ if(state_.current_el==0){state_.pc=old;return StepResult::UnsupportedInstruction;} WriteRegister(state_,rt,state_.elr_el1,true,false); return StepResult::Executed; }
+ if(sys==0xD53C4000u){ if(state_.current_el==0){state_.pc=old;return StepResult::UnsupportedInstruction;} WriteRegister(state_,rt,state_.spsr_el1,true,false); return StepResult::Executed; }
+ if(sys==0xD53C5200u){ if(state_.current_el==0){state_.pc=old;return StepResult::UnsupportedInstruction;} WriteRegister(state_,rt,state_.esr_el1,true,false); return StepResult::Executed; }
+ if(sys==0xD53C6000u){ if(state_.current_el==0){state_.pc=old;return StepResult::UnsupportedInstruction;} WriteRegister(state_,rt,state_.far_el1,true,false); return StepResult::Executed; }
+ if(sys==0xD53CC000u){ if(state_.current_el==0){state_.pc=old;return StepResult::UnsupportedInstruction;} WriteRegister(state_,rt,state_.vbar_el1,true,false); return StepResult::Executed; }
+ if(sys==0xD51BD040u){ state_.tpidr_el0=ReadRegister(state_,rt,true,false); return StepResult::Executed; }
+ if(sys==0xD51C4020u){ if(state_.current_el==0){state_.pc=old;return StepResult::UnsupportedInstruction;} state_.elr_el1=ReadRegister(state_,rt,true,false); return StepResult::Executed; }
+ if(sys==0xD51C4000u){ if(state_.current_el==0){state_.pc=old;return StepResult::UnsupportedInstruction;} state_.spsr_el1=ReadRegister(state_,rt,true,false); return StepResult::Executed; }
+ if(sys==0xD51C6000u){ if(state_.current_el==0){state_.pc=old;return StepResult::UnsupportedInstruction;} state_.far_el1=ReadRegister(state_,rt,true,false); return StepResult::Executed; }
+ if(sys==0xD51CC000u){ if(state_.current_el==0){state_.pc=old;return StepResult::UnsupportedInstruction;} state_.vbar_el1=ReadRegister(state_,rt,true,false)&~0x7FFull; return StepResult::Executed; }
  if((i&MOV_MASK)==MOVZ){
   bool wide=(i>>31)!=0;unsigned hw=(i>>21)&3u;
   if(!wide&&hw>1){state_.pc=old;return StepResult::UnsupportedInstruction;}
