@@ -2,6 +2,7 @@
 
 #include "arm64_cpu.h"
 #include "arm64_memory.h"
+#include "arm64_mmu.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -15,7 +16,7 @@ enum class MachineStepResult {
     UnsupportedInstruction
 };
 
-// Minimal fetch/decode/execute bridge for the experimental flat-memory core.
+// Experimental fetch/decode/execute bridge. MMU translation is optional.
 class Arm64Machine {
 public:
     explicit Arm64Machine(std::size_t memorySize);
@@ -25,11 +26,20 @@ public:
     const nsx::cpu::Arm64State& State() const noexcept;
     nsx::memory::Arm64Memory& Memory() noexcept;
     const nsx::memory::Arm64Memory& Memory() const noexcept;
+    nsx::memory::Arm64Mmu& Mmu() noexcept;
+    const nsx::memory::Arm64Mmu& Mmu() const noexcept;
+    void EnableMmu(bool enabled, bool unprivileged = false) noexcept;
 
 private:
+    bool Translate(std::uint64_t virtualAddress, nsx::memory::AccessType access,
+                   std::uint64_t& physicalAddress) const noexcept;
+
     nsx::cpu::Arm64State state_{};
     nsx::memory::Arm64Memory memory_;
+    nsx::memory::Arm64Mmu mmu_{};
     nsx::cpu::Arm64Interpreter interpreter_;
+    bool mmuEnabled_ = false;
+    bool unprivileged_ = false;
 };
 
 } // namespace nsx::core
