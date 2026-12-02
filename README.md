@@ -45,7 +45,7 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 
 ## Arquitetura planejada
 
-A implementação será modular: núcleo, CPU ARM64, memória/MMU, kernel e serviços, GPU/renderer, áudio, sistema de arquivos, carregador, entrada, interface e testes. O núcleo experimental inclui uma região RAM linear, fetch de instruções e um subconjunto de instruções AArch64. A entrada de exceção EL1 é simplificada. Não há ainda SIMD/FP, MMU, interrupções completas ou integração com o sistema do Switch.
+A implementação será modular: núcleo, CPU ARM64, memória/MMU, kernel e serviços, GPU/renderer, áudio, sistema de arquivos, carregador, entrada, interface e testes. O núcleo experimental inclui uma região RAM linear, fetch de instruções e um subconjunto de instruções AArch64. A entrada de exceção EL1 é simplificada. Não há ainda SIMD/FP, mapeamento de páginas experimental, interrupções completas ou integração com o sistema do Switch.
 
 ## Build e validação
 
