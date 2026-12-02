@@ -9,6 +9,7 @@ add_library(nsx_cpu STATIC
   src/core/arm64_cpu.cpp
   src/core/arm64_exceptions.cpp
   src/core/arm64_memory.cpp
+  src/core/arm64_mmu.cpp
   src/core/arm64_machine.cpp
 )
 target_compile_features(nsx_cpu PUBLIC cxx_std_17)
@@ -31,6 +32,10 @@ if(BUILD_TESTING)
   target_link_libraries(nsx_memory_tests PRIVATE nsx_cpu)
   add_test(NAME nsx_memory_tests COMMAND nsx_memory_tests)
 
+  add_executable(nsx_mmu_tests tests/arm64_mmu_tests.cpp)
+  target_link_libraries(nsx_mmu_tests PRIVATE nsx_cpu)
+  add_test(NAME nsx_mmu_tests COMMAND nsx_mmu_tests)
+
   add_executable(nsx_machine_tests tests/arm64_machine_tests.cpp)
   target_link_libraries(nsx_machine_tests PRIVATE nsx_cpu)
   add_test(NAME nsx_machine_tests COMMAND nsx_machine_tests)
@@ -42,6 +47,7 @@ if(MSVC)
   if(BUILD_TESTING)
     target_compile_options(nsx_cpu_tests PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(nsx_memory_tests PRIVATE /W4 /permissive- /EHsc)
+    target_compile_options(nsx_mmu_tests PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(nsx_machine_tests PRIVATE /W4 /permissive- /EHsc)
   endif()
   set_property(TARGET NSX PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -49,6 +55,7 @@ if(MSVC)
   if(BUILD_TESTING)
     set_property(TARGET nsx_cpu_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     set_property(TARGET nsx_memory_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    set_property(TARGET nsx_mmu_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     set_property(TARGET nsx_machine_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   endif()
 endif()
