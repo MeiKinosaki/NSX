@@ -1,8 +1,8 @@
-# NSX 0.3.0 — Nintendo Switch 1 Emulator
+# NSX 0.4.0 — Nintendo Switch 1 Emulator
 
 Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em eficiência de memória e compatibilidade experimental com computadores modestos.
 
-> **Estado real da versão 0.3.0:** protótipo de interface Win32 e núcleo AArch64 experimental. Há módulos iniciais de memória linear, busca/execução de algumas instruções, operações LDR/STR e desvios. Isso não constitui uma CPU completa, MMU, kernel Horizon ou emulador capaz de executar jogos.
+> **Estado real da versão 0.4.0:** protótipo de interface Win32 e núcleo AArch64 experimental. Há módulos iniciais de memória linear, busca/execução de algumas instruções, operações LDR/STR e desvios. Isso não constitui uma CPU completa, MMU, kernel Horizon ou emulador capaz de executar jogos.
 
 ## Objetivos
 
@@ -33,9 +33,10 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 | Busca/execução de instruções via máquina experimental | Implementada parcialmente |
 | LDR/STR escalares com imediato | Implementados parcialmente; cobertura limitada |
 | Desvios B/BL/BR/RET/B.cond/CBZ/CBNZ | Código implementado; validação automatizada pendente |
+| MRS/MSR (CurrentEL, VBAR_EL1, ELR_EL1, SPSR_EL1, ESR_EL1, FAR_EL1, TPIDR_EL0) | Subconjunto experimental com checagem básica de EL1 |
 | Entrada de exceção síncrona EL1 | Modelo simplificado; não representa toda a arquitetura ARM |
 | MMU, tradução de páginas e TLB | Não implementados |
-| Registradores de sistema completos, ERET e interrupções | Não implementados |
+| Registradores de sistema completos e interrupções | Não implementados; subset MRS/MSR experimental e ERET inicial implementados |
 | GPU/renderer, áudio e controles emulados | Não implementados |
 | Save states, capas e download de metadados | Não implementados |
 | Núcleo ARM64 inicial | Implementação experimental parcial; não compatível ainda com software real do Switch |
@@ -68,6 +69,7 @@ Consulte [LICENSE](LICENSE).
 
 ## Histórico de versões
 
-- **0.3.0** — adiciona retorno de exceção `ERET` e corrige o teste de `RET` para refletir o retorno normal de fluxo. Build e testes ainda não validados.
+- **0.4.0** — adiciona subset experimental de `MRS/MSR`, acesso a `CurrentEL`, `VBAR_EL1`, `ELR_EL1`, `SPSR_EL1`, `ESR_EL1`, `FAR_EL1` e `TPIDR_EL0`, com checagem básica de privilégio. Build e testes ainda não validados.
+- **0.3.0** — adiciona retorno de exceção `ERET` e corrige o teste de `RET` para refletir o retorno normal de fluxo.
 - **0.2.0** — núcleo ARM64 experimental: memória linear, ciclo inicial de fetch/execute, subset de LDR/STR e desvios, estado/entrada simplificada de exceção EL1.
 - **0.1.0** — protótipo inicial da interface e biblioteca.
