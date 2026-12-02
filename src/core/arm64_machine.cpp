@@ -12,10 +12,21 @@ void SetTarget(nsx::cpu::Arm64State& s,unsigned n,std::uint64_t v,bool wide) noe
 }
 }
 Arm64Machine::Arm64Machine(std::size_t n):memory_(n),interpreter_(state_){}
+bool Arm64Machine::Translate(std::uint64_t va,nsx::memory::AccessType access,
+                             std::uint64_t& pa) const noexcept {
+    if(!mmuEnabled_){pa=va;return true;}
+    const auto result=mmu_.Walk(va,access,unprivileged_);
+    if(!result.ok)return false;
+    pa=result.physicalAddress;
+    return true;
+}
 MachineStepResult Arm64Machine::Step() noexcept {
     if(state_.halted)return MachineStepResult::Halted;
+    std::uint64_t fetchAddress=0;
+    if(!Translate(state_.pc,nsx::memory::AccessType::Execute,fetchAddress))
+        return MachineStepResult::MemoryFault;
     std::uint32_t i=0;
-    if(!memory_.Read32(state_.pc,i))return MachineStepResult::MemoryFault;
+    if(!memory_.Read32(fetchAddress,i))return MachineStepResult::MemoryFault;
     if(IsUnsignedLoadStore(i)){
         const unsigned size=(i>>30)&3u, opc=(i>>22)&3u;
         if(opc>1)return MachineStepResult::UnsupportedInstruction;
@@ -25,24 +36,27 @@ MachineStepResult Arm64Machine::Step() noexcept {
         const std::uint64_t base=Base(state_,rn);
         if(off>UINT64_MAX-base)return MachineStepResult::MemoryFault;
         const auto address=base+off;
+        std::uint64_t physicalAddress=0;
+        if(!Translate(address,load?nsx::memory::AccessType::Read:nsx::memory::AccessType::Write,
+                      physicalAddress))return MachineStepResult::MemoryFault;
         bool ok=false;
         if(load){
             std::uint64_t value=0;
             switch(size){
-            case 0:{std::uint8_t v=0;ok=memory_.Read8(address,v);value=v;break;}
-            case 1:{std::uint16_t v=0;ok=memory_.Read16(address,v);value=v;break;}
-            case 2:{std::uint32_t v=0;ok=memory_.Read32(address,v);value=v;break;}
-            default:ok=memory_.Read64(address,value);break;
+            case 0:{std::uint8_t v=0;ok=memory_.Read8(physicalAddress,v);value=v;break;}
+            case 1:{std::uint16_t v=0;ok=memory_.Read16(physicalAddress,v);value=v;break;}
+            case 2:{std::uint32_t v=0;ok=memory_.Read32(physicalAddress,v);value=v;break;}
+            default:ok=memory_.Read64(physicalAddress,value);break;
             }
             if(!ok)return MachineStepResult::MemoryFault;
             SetTarget(state_,rt,value,size==3);
         }else{
             const auto value=Target(state_,rt,size==3);
             switch(size){
-            case 0:ok=memory_.Write8(address,static_cast<std::uint8_t>(value));break;
-            case 1:ok=memory_.Write16(address,static_cast<std::uint16_t>(value));break;
-            case 2:ok=memory_.Write32(address,static_cast<std::uint32_t>(value));break;
-            default:ok=memory_.Write64(address,value);break;
+            case 0:ok=memory_.Write8(physicalAddress,static_cast<std::uint8_t>(value));break;
+            case 1:ok=memory_.Write16(physicalAddress,static_cast<std::uint16_t>(value));break;
+            case 2:ok=memory_.Write32(physicalAddress,static_cast<std::uint32_t>(value));break;
+            default:ok=memory_.Write64(physicalAddress,value);break;
             }
             if(!ok)return MachineStepResult::MemoryFault;
         }
@@ -60,4 +74,9 @@ nsx::cpu::Arm64State& Arm64Machine::State() noexcept{return state_;}
 const nsx::cpu::Arm64State& Arm64Machine::State()const noexcept{return state_;}
 nsx::memory::Arm64Memory& Arm64Machine::Memory()noexcept{return memory_;}
 const nsx::memory::Arm64Memory& Arm64Machine::Memory()const noexcept{return memory_;}
+nsx::memory::Arm64Mmu& Arm64Machine::Mmu()noexcept{return mmu_;}
+const nsx::memory::Arm64Mmu& Arm64Machine::Mmu()const noexcept{return mmu_;}
+void Arm64Machine::EnableMmu(bool enabled,bool unprivileged)noexcept{
+    mmuEnabled_=enabled;unprivileged_=unprivileged;
+}
 } // namespace nsx::core
