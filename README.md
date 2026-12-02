@@ -1,4 +1,4 @@
-# NSX 0.7.0 — Nintendo Switch 1 Emulator
+# NSX 0.8.0 — Nintendo Switch 1 Emulator
 
 Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em eficiência de memória e compatibilidade experimental com computadores modestos.
 
@@ -31,7 +31,7 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 | CPU ARM64 completa | Não implementada; existe um interpretador experimental com subconjunto limitado de instruções |
 | RAM linear experimental | Implementada; sem mapa físico do Switch |
 | Mapeador de páginas | Tradução software de páginas de 4 KiB com permissões R/W/X |
-| Walker AArch64 experimental | Caminhada de tabelas de quatro níveis, descritores de tabela/página e bloco, TTBR0 configurável e verificações básicas de permissão; sem TLB arquitetural e ainda sem integração completa com registradores de controle ARM |
+| Walker AArch64 experimental | Caminhada de tabelas de quatro níveis, descritores de tabela/página e bloco, TTBR0 configurável, verificações básicas de permissão e cache TLB por software com invalidação em alterações de descritores |
 | Busca/execução de instruções via máquina experimental | Implementada parcialmente; fetch de instruções e dados pode usar o walker MMU experimental quando habilitado explicitamente |
 | LDR/STR escalares com imediato | Implementados parcialmente; cobertura limitada |
 | Desvios B/BL/BR/RET/B.cond/CBZ/CBNZ | Código implementado; validação automatizada pendente |
