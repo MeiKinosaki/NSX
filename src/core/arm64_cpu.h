@@ -26,6 +26,8 @@ struct Arm64State {
     std::uint64_t esr_el1 = 0;
     std::uint64_t far_el1 = 0;
     unsigned current_el = 0;
+    std::uint64_t tpidr_el0 = 0;
+    std::uint64_t tpidr_el1 = 0;
 };
 
 class Arm64Interpreter {
