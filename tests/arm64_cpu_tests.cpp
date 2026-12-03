@@ -22,5 +22,15 @@ int main(){
  s.current_el=0; s.pc=0x300; s.x[6]=0x888;
  assert(cpu.Execute(0xD51CC006u)==StepResult::UnsupportedInstruction);
  assert(s.pc==0x300 && s.vbar_el1==(0x123456789ABCDEF0ull&~0x7FFull));
+ // MOVZ + MOVK construct a 64-bit immediate in four 16-bit lanes.
+ s.pc=0x400; s.x[7]=0;
+ assert(cpu.Execute(0xD2800007u)==StepResult::Executed); // MOVZ X7, #0
+ assert(cpu.Execute(0xF2A24687u)==StepResult::Executed); // MOVK X7, #0x1234, LSL #16
+ assert(cpu.Execute(0xF2Cacf07u)==StepResult::Executed); // MOVK X7, #0x5678, LSL #32
+ assert(cpu.Execute(0xF2E13527u)==StepResult::Executed); // MOVK X7, #0x09A9, LSL #48
+ assert(s.x[7]==0x09A9567812340000ull);
+ s.x[8]=0xFFFFFFFFFFFFFFFFull;
+ assert(cpu.Execute(0x72800008u)==StepResult::Executed); // MOVK W8, #0
+ assert(s.x[8]==0);
  return 0;
 }
