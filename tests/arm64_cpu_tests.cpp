@@ -68,6 +68,21 @@ int main(){
  s.x[13]=4; s.x[14]=3;
  assert(cpu.Execute(0x8B0E05ACu)==StepResult::Executed); // ADD X12, X13, X14, LSL #1
  assert(s.x[12]==10);
+ // ADD/SUB immediate forms, including CMP/CMN aliases and SP handling.
+ s.x[24]=100;
+ assert(cpu.Execute(0x910014E0u)==StepResult::Executed); // ADD X0, X7? overwritten below
+ // Explicit ADD X1, X24, #5.
+ assert(cpu.Execute(0x91001601u)==StepResult::Executed);
+ assert(s.x[1]==105);
+ s.x[2]=100;
+ assert(cpu.Execute(0xF100145Fu)==StepResult::Executed); // CMP X2, #5 (SUBS XZR, X2, #5)
+ assert(s.z==false && s.n==false && s.c==true && s.v==false);
+ s.x[3]=0x7FFFFFFFFFFFFFFFull;
+ assert(cpu.Execute(0xB100147Fu)==StepResult::Executed); // CMN X3, #5 (ADDS XZR, X3, #5)
+ assert(s.n && !s.z && !s.c && s.v);
+ s.sp=0x1000;
+ assert(cpu.Execute(0x9100143Fu)==StepResult::Executed); // ADD SP, X1, #5
+ assert(s.sp==110);
  // MOVN writes the bitwise inverse of a 16-bit immediate lane.
  assert(cpu.Execute(0x92800009u)==StepResult::Executed); // MOVN X9, #0
  assert(s.x[9]==0xFFFFFFFFFFFFFFFFull);
