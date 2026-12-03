@@ -55,12 +55,12 @@ if(MSVC)
   target_compile_options(nsx_cpu PRIVATE /W4 /permissive- /EHsc)
   target_compile_options(NSX PRIVATE /W4 /permissive- /EHsc)
   if(BUILD_TESTING)
-    target_compile_options(nsx_cpu_tests PRIVATE /W4 /permissive- /EHsc)
-    target_compile_options(nsx_memory_tests PRIVATE /W4 /permissive- /EHsc)
-    target_compile_options(nsx_mmu_tests PRIVATE /W4 /permissive- /EHsc)
-    target_compile_options(nsx_paged_memory_tests PRIVATE /W4 /permissive- /EHsc)
-    target_compile_options(nsx_memory_budget_tests PRIVATE /W4 /permissive- /EHsc)
-    target_compile_options(nsx_machine_tests PRIVATE /W4 /permissive- /EHsc)
+    target_compile_options(nsx_cpu_tests PRIVATE /W4 /permissive- /EHsc /UNDEBUG)
+    target_compile_options(nsx_memory_tests PRIVATE /W4 /permissive- /EHsc /UNDEBUG)
+    target_compile_options(nsx_mmu_tests PRIVATE /W4 /permissive- /EHsc /UNDEBUG)
+    target_compile_options(nsx_paged_memory_tests PRIVATE /W4 /permissive- /EHsc /UNDEBUG)
+    target_compile_options(nsx_memory_budget_tests PRIVATE /W4 /permissive- /EHsc /UNDEBUG)
+    target_compile_options(nsx_machine_tests PRIVATE /W4 /permissive- /EHsc /UNDEBUG)
   endif()
   set_property(TARGET NSX PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   set_property(TARGET nsx_cpu PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -72,4 +72,16 @@ if(MSVC)
     set_property(TARGET nsx_memory_budget_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     set_property(TARGET nsx_machine_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   endif()
+endif()
+
+if(BUILD_TESTING AND NOT MSVC)
+  foreach(test_target
+      nsx_cpu_tests
+      nsx_memory_tests
+      nsx_mmu_tests
+      nsx_paged_memory_tests
+      nsx_memory_budget_tests
+      nsx_machine_tests)
+    target_compile_options(${test_target} PRIVATE -UNDEBUG)
+  endforeach()
 endif()
