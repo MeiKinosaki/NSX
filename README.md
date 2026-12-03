@@ -29,7 +29,7 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 | Propriedades básicas do arquivo | Implementadas |
 | Iniciar/pausar/parar emulação | Não implementado |
 | Leitura/validação dos formatos de jogo | Não implementada |
-| CPU ARM64 completa | Não implementada; existe um interpretador experimental com subconjunto limitado de instruções |
+| CPU ARM64 completa | Não implementada; interpretador experimental com subconjunto limitado de instruções |
 | RAM linear experimental | Implementada; sem mapa físico do Switch |
 | RAM paginada sob demanda | Backend da máquina ARM64; páginas de 4 KiB são alocadas na primeira escrita, leituras de páginas ausentes retornam zero e páginas residentes são contabilizadas no MemoryBudget |
 | Escritas escalares entre páginas | 16/32/64 bits preparam todas as páginas necessárias e reservam o orçamento em conjunto antes de modificar bytes; falha de reserva/alocação não deixa escrita parcial |
@@ -39,6 +39,7 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 | Busca/execução de instruções via máquina experimental | Implementada parcialmente; fetch e acessos de dados usam RAM paginada sob demanda; tradução MMU continua opcional |
 | LDR/STR escalares com imediato | Implementados parcialmente; cobertura limitada |
 | Desvios B/BL/BR/RET/B.cond/CBZ/CBNZ | Código implementado; validação automatizada pendente |
+| MOVN/MOVZ/MOVK (imediatos wide, 32/64 bits) | Implementados no interpretador; testes CPU aprovados na CI Windows x64 na revisão `2a87c90` |
 | MRS/MSR (CurrentEL, VBAR_EL1, ELR_EL1, SPSR_EL1, ESR_EL1, FAR_EL1, TPIDR_EL0) | Subconjunto experimental com checagem básica de EL1 |
 | Entrada de exceção síncrona EL1 | Modelo simplificado; não representa toda a arquitetura ARM |
 | MMU ARMv8 completa e TLB hardware | Não implementados; há walker experimental de quatro níveis e mapeador software |
@@ -46,7 +47,7 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 | GPU/renderer, áudio e controles emulados | Não implementados |
 | Save states, capas e download de metadados | Não implementados |
 | Núcleo ARM64 inicial | Implementação experimental parcial; não compatível ainda com software real do Switch |
-| Testes automatizados do núcleo | 6 executáveis CTest aprovados na revisão `e0402df`; cobertura ainda parcial, sem validar compatibilidade com software real do Switch |
+| Testes automatizados do núcleo | 6 executáveis CTest aprovados na revisão `2a87c90`; cobertura ainda parcial, sem validar compatibilidade com software real do Switch |
 | Execução de jogos | Não implementada nem comprovada |
 
 ## Arquitetura planejada
@@ -59,7 +60,7 @@ A frente de redução de travamentos por falta de memória faz parte de todas as
 
 ## Build e validação
 
-O CMake configura o executável Win32 e bibliotecas/testes iniciais do núcleo. A existência dessa configuração não comprova uma compilação bem-sucedida. A CI Windows x64 configurou e compilou o projeto e executou os seis testes CTest com sucesso na revisão `e0402df` (3 de dezembro de 2026). O workflow de build também publicou o artefato portátil `NSX-windows-x64`. A execução manual no Windows e testes em hardware com 4 GB de RAM ainda precisam ser validados.
+O CMake configura o executável Win32 e bibliotecas/testes iniciais do núcleo. A existência dessa configuração não comprova uma compilação bem-sucedida. A CI Windows x64 configurou e compilou o projeto e executou os seis testes CTest com sucesso na revisão `2a87c90` (3 de dezembro de 2026). O workflow de build também publicou o artefato portátil `NSX-windows-x64`. A execução manual no Windows e testes em hardware com 4 GB de RAM ainda precisam ser validados.
 
 ## Formatos
 
