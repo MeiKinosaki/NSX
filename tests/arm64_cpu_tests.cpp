@@ -52,6 +52,22 @@ int main(){
  s.x[22]=0xFFFFFFFFFFFFFFFFull; s.x[23]=1;
  assert(cpu.Execute(0x0A1702D6u)==StepResult::Executed); // AND W22, W22, W23
  assert(s.x[22]==1);
+ // ADD/SUB shifted-register instructions and arithmetic flags.
+ s.x[1]=10; s.x[2]=7;
+ assert(cpu.Execute(0x8B020020u)==StepResult::Executed); // ADD X0, X1, X2
+ assert(s.x[0]==17);
+ s.x[4]=20; s.x[5]=3;
+ assert(cpu.Execute(0xCB050083u)==StepResult::Executed); // SUB X3, X4, X5
+ assert(s.x[3]==17);
+ s.x[7]=0x7FFFFFFFFFFFFFFFull; s.x[8]=1;
+ assert(cpu.Execute(0xAB0800E6u)==StepResult::Executed); // ADDS X6, X7, X8
+ assert(s.x[6]==0x8000000000000000ull && s.n && !s.z && !s.c && s.v);
+ s.x[10]=3; s.x[11]=5;
+ assert(cpu.Execute(0x6B0B0149u)==StepResult::Executed); // SUBS W9, W10, W11
+ assert(s.x[9]==0xFFFFFFFEull && s.n && !s.z && !s.c && !s.v);
+ s.x[13]=4; s.x[14]=3;
+ assert(cpu.Execute(0x8B0E05ACu)==StepResult::Executed); // ADD X12, X13, X14, LSL #1
+ assert(s.x[12]==10);
  // MOVN writes the bitwise inverse of a 16-bit immediate lane.
  assert(cpu.Execute(0x92800009u)==StepResult::Executed); // MOVN X9, #0
  assert(s.x[9]==0xFFFFFFFFFFFFFFFFull);
