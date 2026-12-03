@@ -22,7 +22,7 @@ int main(){
  assert(mmu.WriteTableEntry(0x10000,0,0x11003));
  assert(mmu.WriteTableEntry(0x11000,0,0x12003));
  assert(mmu.WriteTableEntry(0x12000,0,0x13003));
- assert(mmu.WriteTableEntry(0x13000,1,0x50000|3ull|(1ull<<6)|(1ull<<53)));
+ assert(mmu.WriteTableEntry(0x13000,1,0x50000|3ull|(1ull<<6)|(1ull<<7)|(1ull<<53)));
  auto walked=mmu.Walk(0x1234,AccessType::Read,true);
  assert(walked.ok&&walked.physicalAddress==0x50234);
  auto denied=mmu.Walk(0x1234,AccessType::Write,true);
