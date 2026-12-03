@@ -1,4 +1,4 @@
-# NSX 0.9.0 — Nintendo Switch 1 Emulator
+# NSX 0.10.0 — Nintendo Switch 1 Emulator
 
 Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em eficiência de memória e compatibilidade experimental com computadores modestos.
 
@@ -7,7 +7,8 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 ## Objetivos
 
 - Windows 10/11 de 64 bits.
-- Meta de otimização para computadores com até 4 GB de RAM; não é garantia de desempenho ou compatibilidade.\n- Frente transversal de estabilidade de memória: orçamento de alocações do NSX, medição de pico, níveis de pressão e RAM convidada paginada sob demanda para reduzir reservas físicas desnecessárias.
+- Meta de otimização para computadores com até 4 GB de RAM; não é garantia de desempenho ou compatibilidade.
+- Frente transversal de estabilidade de memória: orçamento de alocações do NSX, medição de pico, níveis de pressão e RAM convidada paginada sob demanda para reduzir reservas físicas desnecessárias.
 - AVX2 não obrigatório.
 - Distribuição portátil, sem instalador.
 - CPU ARMv8-A/AArch64, GPU NVIDIA Tegra X1 (Maxwell), memória/MMU, kernel/serviços, áudio, entrada e carregamento de conteúdo.
@@ -29,10 +30,12 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 | Iniciar/pausar/parar emulação | Não implementado |
 | Leitura/validação dos formatos de jogo | Não implementada |
 | CPU ARM64 completa | Não implementada; existe um interpretador experimental com subconjunto limitado de instruções |
-| RAM linear experimental | Implementada; sem mapa físico do Switch |\n| RAM paginada sob demanda | Nova região esparsa de RAM convidada; páginas de 4 KiB são alocadas na primeira escrita, leituras de páginas ausentes retornam zero e páginas residentes são contabilizadas no MemoryBudget |\n| MemoryBudget | Contabilidade experimental de reservas do NSX, limite configurável, pico de uso e níveis Normal/Moderate/High/Critical; ainda não intercepta todas as alocações nem mede a RAM total do sistema |
+| RAM linear experimental | Implementada; sem mapa físico do Switch |
+| RAM paginada sob demanda | Backend da máquina ARM64; páginas de 4 KiB são alocadas na primeira escrita, leituras de páginas ausentes retornam zero e páginas residentes são contabilizadas no MemoryBudget |
+| MemoryBudget | Contabilidade experimental de reservas do NSX, limite configurável, pico de uso e níveis Normal/Moderate/High/Critical; ainda não intercepta todas as alocações nem mede a RAM total do sistema |
 | Mapeador de páginas | Tradução software de páginas de 4 KiB com permissões R/W/X |
 | Walker AArch64 experimental | Caminhada de tabelas de quatro níveis, descritores de tabela/página e bloco, TTBR0 configurável, verificações básicas de permissão e cache TLB por software com invalidação em alterações de descritores |
-| Busca/execução de instruções via máquina experimental | Implementada parcialmente; fetch de instruções e dados pode usar o walker MMU experimental quando habilitado explicitamente |
+| Busca/execução de instruções via máquina experimental | Implementada parcialmente; fetch e acessos de dados usam RAM paginada sob demanda; tradução MMU continua opcional |
 | LDR/STR escalares com imediato | Implementados parcialmente; cobertura limitada |
 | Desvios B/BL/BR/RET/B.cond/CBZ/CBNZ | Código implementado; validação automatizada pendente |
 | MRS/MSR (CurrentEL, VBAR_EL1, ELR_EL1, SPSR_EL1, ESR_EL1, FAR_EL1, TPIDR_EL0) | Subconjunto experimental com checagem básica de EL1 |
@@ -49,7 +52,11 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 
 A implementação será modular: núcleo, CPU ARM64, memória/MMU, kernel e serviços, GPU/renderer, áudio, sistema de arquivos, carregador, entrada, interface e testes. O núcleo experimental inclui uma região RAM linear, fetch de instruções e um subconjunto de instruções AArch64. A entrada de exceção EL1 é simplificada. Não há ainda SIMD/FP, mapeamento de páginas experimental, interrupções completas ou integração com o sistema do Switch.
 
-## Estabilidade e uso de memória\n\nA frente de redução de travamentos por falta de memória faz parte de todas as etapas do desenvolvimento. O primeiro módulo `MemoryBudget` acompanha reservas explicitamente registradas pelo núcleo, impede novas reservas acima do orçamento configurado e informa pressão de memória e pico observado. Ainda não é um alocador global, não mede sozinho o consumo total do Windows e não garante ausência de travamentos. A versão 0.9.0 adiciona `PagedArm64Memory`: memória virtual de tamanho definido com páginas físicas de 4 KiB alocadas somente na primeira escrita. Páginas ainda não residentes são lidas como zero, e cada página residente consome uma reserva de 4 KiB no `MemoryBudget`. A região pode limpar todas as páginas residentes e devolver o orçamento. Essa implementação é experimental, ainda não substitui a RAM linear usada pela máquina ARM64 e não é paginação para disco. Próximas etapas: integrar a RAM esparsa ao caminho de execução, criar políticas de descarte seguras e estender o orçamento a buffers de GPU, shaders, texturas, serviços e carregamento de conteúdo.\n\n## Build e validação
+## Estabilidade e uso de memória
+
+A frente de redução de travamentos por falta de memória faz parte de todas as etapas do desenvolvimento. O primeiro módulo `MemoryBudget` acompanha reservas explicitamente registradas pelo núcleo, impede novas reservas acima do orçamento configurado e informa pressão de memória e pico observado. Ainda não é um alocador global, não mede sozinho o consumo total do Windows e não garante ausência de travamentos. A versão 0.9.0 adicionou `PagedArm64Memory`, uma região esparsa com páginas de 4 KiB sob demanda. Na versão 0.10.0, a máquina ARM64 passa a usar esse backend no fetch de instruções e nos acessos escalares LDR/STR. Cada página residente consome 4 KiB do `MemoryBudget`; leituras de páginas ausentes retornam zero. O orçamento pode ser fornecido ao construtor da máquina. A implementação continua experimental e não é paginação para disco; o MMU ainda é opcional. Próximas etapas: melhorar atomicidade de acessos que cruzam páginas, integrar limites e pressão aos caches e buffers de GPU, shaders, texturas, serviços e carregamento de conteúdo.
+
+## Build e validação
 
 O CMake configura o executável Win32 e bibliotecas/testes iniciais do núcleo. A existência dessa configuração não comprova uma compilação bem-sucedida. A build da revisão mais recente, a execução manual no Windows, o pacote portátil e testes em hardware com 4 GB de RAM ainda precisam ser validados.
 
@@ -69,7 +76,11 @@ O usuário deve utilizar somente jogos, firmware e chaves obtidos legalmente de 
 
 Consulte [LICENSE](LICENSE).
 
-## Histórico de versões\n\n- **0.9.0** — adiciona `PagedArm64Memory`, RAM esparsa com páginas de 4 KiB alocadas na primeira escrita, leituras zero em páginas ausentes, contabilização por página no `MemoryBudget`, limpeza e testes de limite de orçamento. Ainda não integrada ao caminho de execução da máquina.
+## Histórico de versões
+
+- **0.10.0** — conecta `PagedArm64Memory` à máquina ARM64. Fetch de instruções e acessos LDR/STR passam a usar RAM esparsa; o orçamento pode ser compartilhado com a máquina. Inclui teste de execução usando uma página residente. Build e execução dos testes ainda não comprovadas.
+
+- **0.9.0** — adiciona `PagedArm64Memory`, RAM esparsa com páginas de 4 KiB alocadas na primeira escrita, leituras zero em páginas ausentes, contabilização por página no `MemoryBudget`, limpeza e testes de limite de orçamento. Ainda não integrada ao caminho de execução da máquina.
 
 - **0.8.2** — integra a RAM linear experimental ao `MemoryBudget`: reserva orçamento antes de alocar, libera a reserva no destrutor e adiciona teste de rejeição por orçamento insuficiente e liberação ao destruir. Isso cobre apenas essa RAM, não todas as alocações do processo.
 
