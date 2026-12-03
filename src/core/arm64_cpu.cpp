@@ -3,6 +3,7 @@
 namespace nsx::cpu {
 namespace {
 constexpr std::uint32_t NOP=0xD503201Fu, ADD_MASK=0x1F000000u, ADD_IMM=0x11000000u;
+constexpr std::uint32_t LOGICAL_REG_MASK=0x1F200000u, LOGICAL_REG=0x0A000000u;
 constexpr std::uint32_t MOV_MASK=0x7F800000u, MOVN=0x12800000u, MOVZ=0x52800000u, MOVK=0x72800000u, BR_MASK=0xFC000000u;
 constexpr std::uint32_t B=0x14000000u, BL=0x94000000u, RET_MASK=0xFFFFFC1Fu, RET=0xD65F0000u;
 constexpr std::uint32_t BR_REG=0xD61F0000u, BCOND_MASK=0xFF000010u, BCOND=0x54000000u;
@@ -70,6 +71,39 @@ StepResult Arm64Interpreter::Execute(std::uint32_t i) noexcept {
   const std::uint64_t imm=static_cast<std::uint64_t>((i>>5)&0xFFFFu)<<shift;
   const std::uint64_t prior=ReadRegister(state_,i&31u,wide,false);
   WriteRegister(state_,i&31u,(prior&~laneMask)|imm,wide,false);
+  return StepResult::Executed;
+ }
+ if((i&LOGICAL_REG_MASK)==LOGICAL_REG){
+  const bool wide=(i>>31)!=0;
+  const unsigned opc=(i>>29)&3u, shiftType=(i>>22)&3u;
+  const unsigned rm=(i>>16)&31u, amount=(i>>10)&63u;
+  const unsigned rn=(i>>5)&31u, rd=i&31u;
+  if((i&(1u<<21))!=0 || (!wide&&amount>=32u) || (wide&&amount>=64u) || shiftType==3u){
+   state_.pc=old;return StepResult::UnsupportedInstruction;
+  }
+  const std::uint64_t mask=wide?~0ull:0xFFFFFFFFull;
+  const std::uint64_t lhs=ReadRegister(state_,rn,wide,false)&mask;
+  std::uint64_t rhs=ReadRegister(state_,rm,wide,false)&mask;
+  if(amount){
+   if(shiftType==0u) rhs=(rhs<<amount)&mask;
+   else if(shiftType==1u) rhs>>=amount;
+   else {
+    const bool negative=wide?((rhs>>63)!=0):((rhs>>31)!=0);
+    rhs>>=amount;
+    if(negative){
+     const unsigned bits=wide?64u:32u;
+     rhs|=(mask<<(bits-amount))&mask;
+    }
+   }
+  }
+  std::uint64_t result=0;
+  if(opc==0u) result=lhs&rhs;       // AND
+  else if(opc==1u) result=lhs|rhs;  // ORR
+  else if(opc==2u) result=lhs^rhs;  // EOR
+  else result=lhs&rhs;              // ANDS
+  result&=mask;
+  WriteRegister(state_,rd,result,wide,false);
+  if(opc==3u){SetNz(result,wide);state_.c=false;state_.v=false;}
   return StepResult::Executed;
  }
  if((i&ADD_MASK)==ADD_IMM){
