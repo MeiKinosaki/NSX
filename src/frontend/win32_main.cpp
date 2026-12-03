@@ -1,7 +1,3 @@
-#define UNICODE
-#define _UNICODE
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
 #include <windows.h>
 #include <commctrl.h>
 #include <shobjidl.h>
@@ -447,16 +443,16 @@ void ShowGameContextMenu(HWND window, int x, int y) {
 void CreateLibrary(HWND window) {
     g_search = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
-        0, 0, 360, 28, window, reinterpret_cast<HMENU>(IDC_SEARCH),
+        0, 0, 360, 28, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_SEARCH)),
         GetModuleHandleW(nullptr), nullptr);
     SendMessageW(g_search, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(L"Pesquisar jogos por nome ou caminho..."));
     g_favoritesOnly = CreateWindowExW(0, L"BUTTON", L"Somente favoritos",
         WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-        370, 0, 160, 28, window, reinterpret_cast<HMENU>(IDC_FAVORITES_ONLY),
+        370, 0, 160, 28, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_FAVORITES_ONLY)),
         GetModuleHandleW(nullptr), nullptr);
     g_formatFilter = CreateWindowExW(0, WC_COMBOBOXW, L"",
         WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
-        0, 0, 150, 240, window, reinterpret_cast<HMENU>(IDC_FORMAT_FILTER),
+        0, 0, 150, 240, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_FORMAT_FILTER)),
         GetModuleHandleW(nullptr), nullptr);
     const wchar_t* formats[] = { L"Todos os formatos", L".NSP", L".XCI", L".NCA", L".NRO", L".NSZ", L".XCZ" };
     for (const auto* format : formats)
@@ -464,7 +460,7 @@ void CreateLibrary(HWND window) {
     SendMessageW(g_formatFilter, CB_SETCURSEL, 0, 0);
     g_library = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
         WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
-        0, 0, 0, 0, window, reinterpret_cast<HMENU>(IDC_LIBRARY),
+        0, 0, 0, 0, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LIBRARY)),
         GetModuleHandleW(nullptr), nullptr);
     ListView_SetExtendedListViewStyle(g_library, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_GRIDLINES);
     LVCOLUMNW column{};
@@ -517,7 +513,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
         g_status = CreateWindowExW(0, STATUSCLASSNAMEW,
             L"Pronto — NSX v0.1b | Núcleo de emulação ainda não conectado",
             WS_CHILD | WS_VISIBLE | SBARS_SIZEGRIP, 0, 0, 0, 0, window,
-            reinterpret_cast<HMENU>(IDC_STATUS), GetModuleHandleW(nullptr), nullptr);
+            reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_STATUS)), GetModuleHandleW(nullptr), nullptr);
         g_toolbar = CreateWindowExW(0, TOOLBARCLASSNAMEW, nullptr,
             WS_CHILD | WS_VISIBLE | TBSTYLE_FLAT | CCS_TOP | TBSTYLE_LIST,
             0, 0, 0, 0, window, nullptr, GetModuleHandleW(nullptr), nullptr);
