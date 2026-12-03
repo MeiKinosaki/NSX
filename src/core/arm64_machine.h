@@ -2,6 +2,7 @@
 
 #include "arm64_cpu.h"
 #include "arm64_memory.h"
+#include "paged_arm64_memory.h"
 #include "arm64_mmu.h"
 
 #include <cstddef>
@@ -19,12 +20,14 @@ enum class MachineStepResult {
 // Experimental fetch/decode/execute bridge. MMU translation is optional.
 class Arm64Machine {
 public:
-    explicit Arm64Machine(std::size_t memorySize);
+    explicit Arm64Machine(std::size_t memorySize, nsx::core::MemoryBudget* budget = nullptr);
 
     MachineStepResult Step() noexcept;
     nsx::cpu::Arm64State& State() noexcept;
     const nsx::cpu::Arm64State& State() const noexcept;
     nsx::memory::Arm64Memory& Memory() noexcept;
+    nsx::memory::PagedArm64Memory& PagedMemory() noexcept;
+    const nsx::memory::PagedArm64Memory& PagedMemory() const noexcept;
     const nsx::memory::Arm64Memory& Memory() const noexcept;
     nsx::memory::Arm64Mmu& Mmu() noexcept;
     const nsx::memory::Arm64Mmu& Mmu() const noexcept;
@@ -35,7 +38,7 @@ private:
                    std::uint64_t& physicalAddress) const noexcept;
 
     nsx::cpu::Arm64State state_{};
-    nsx::memory::Arm64Memory memory_;
+    nsx::memory::PagedArm64Memory memory_;
     nsx::memory::Arm64Mmu mmu_{};
     nsx::cpu::Arm64Interpreter interpreter_;
     bool mmuEnabled_ = false;
