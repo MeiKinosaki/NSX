@@ -51,7 +51,7 @@ PagedArm64Memory::Page* PagedArm64Memory::GetOrCreate(std::uint64_t i)noexcept{
  auto it=pages_.find(i);if(it!=pages_.end())return it->second.get();
  if(budget_&&!budget_->TryReserve(PageSize))return nullptr;
  try{
-  auto page=std::make_unique<Page>{};page->fill(0);
+  auto page=std::make_unique<Page>();page->fill(0);
   auto result=pages_.emplace(i,std::move(page));
   if(!result.second){if(budget_)budget_->Release(PageSize);return result.first->second.get();}
   return result.first->second.get();
