@@ -3,6 +3,8 @@
 #include <cassert>
 #include <cstdint>
 #include <limits>
+#include <new>
+#include "memory_budget.h"
 
 int main() {
     nsx::memory::Arm64Memory memory(32);
@@ -29,5 +31,15 @@ int main() {
     assert(!memory.Write64(28, 0));
     assert(!memory.Read8(std::numeric_limits<std::uint64_t>::max(), value8));
     assert(!memory.Write8(32, 0));
+    nsx::core::MemoryBudget budget(64);
+    {
+        nsx::memory::Arm64Memory budgeted(48, &budget);
+        assert(budget.Snapshot().reservedBytes == 48);
+        bool rejected = false;
+        try { nsx::memory::Arm64Memory tooLarge(32, &budget); }
+        catch (const std::bad_alloc&) { rejected = true; }
+        assert(rejected);
+    }
+    assert(budget.Snapshot().reservedBytes == 0);
     return 0;
 }
