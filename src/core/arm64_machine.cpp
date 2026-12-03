@@ -11,7 +11,7 @@ void SetTarget(nsx::cpu::Arm64State& s,unsigned n,std::uint64_t v,bool wide) noe
     if(n!=31)s.x[n]=wide?v:static_cast<std::uint32_t>(v);
 }
 }
-Arm64Machine::Arm64Machine(std::size_t n):memory_(n),interpreter_(state_){}
+Arm64Machine::Arm64Machine(std::size_t n, nsx::core::MemoryBudget* budget):memory_(n,budget),interpreter_(state_){}
 bool Arm64Machine::Translate(std::uint64_t va,nsx::memory::AccessType access,
                              std::uint64_t& pa) const noexcept {
     if(!mmuEnabled_){pa=va;return true;}
@@ -72,8 +72,10 @@ MachineStepResult Arm64Machine::Step() noexcept {
 }
 nsx::cpu::Arm64State& Arm64Machine::State() noexcept{return state_;}
 const nsx::cpu::Arm64State& Arm64Machine::State()const noexcept{return state_;}
-nsx::memory::Arm64Memory& Arm64Machine::Memory()noexcept{return memory_;}
-const nsx::memory::Arm64Memory& Arm64Machine::Memory()const noexcept{return memory_;}
+nsx::memory::PagedArm64Memory& Arm64Machine::Memory()noexcept{return memory_;}
+const nsx::memory::PagedArm64Memory& Arm64Machine::Memory()const noexcept{return memory_;}
+nsx::memory::PagedArm64Memory& Arm64Machine::PagedMemory()noexcept{return memory_;}
+const nsx::memory::PagedArm64Memory& Arm64Machine::PagedMemory()const noexcept{return memory_;}
 nsx::memory::Arm64Mmu& Arm64Machine::Mmu()noexcept{return mmu_;}
 const nsx::memory::Arm64Mmu& Arm64Machine::Mmu()const noexcept{return mmu_;}
 void Arm64Machine::EnableMmu(bool enabled,bool unprivileged)noexcept{
