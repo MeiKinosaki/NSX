@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(NSX VERSION 0.8.0 LANGUAGES CXX)
+project(NSX VERSION 0.8.1 LANGUAGES CXX)
 
 if(NOT WIN32)
   message(FATAL_ERROR "NSX frontend currently targets Windows.")
