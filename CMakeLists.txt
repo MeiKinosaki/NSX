@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(NSX VERSION 0.8.2 LANGUAGES CXX)
+project(NSX VERSION 0.9.0 LANGUAGES CXX)
 
 if(NOT WIN32)
   message(FATAL_ERROR "NSX frontend currently targets Windows.")
@@ -12,6 +12,7 @@ add_library(nsx_cpu STATIC
   src/core/arm64_mmu.cpp
   src/core/arm64_machine.cpp
   src/core/memory_budget.cpp
+  src/core/paged_arm64_memory.cpp
 )
 target_compile_features(nsx_cpu PUBLIC cxx_std_17)
 target_include_directories(nsx_cpu PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/core)
@@ -37,6 +38,10 @@ if(BUILD_TESTING)
   target_link_libraries(nsx_mmu_tests PRIVATE nsx_cpu)
   add_test(NAME nsx_mmu_tests COMMAND nsx_mmu_tests)
 
+  add_executable(nsx_paged_memory_tests tests/paged_arm64_memory_tests.cpp)
+  target_link_libraries(nsx_paged_memory_tests PRIVATE nsx_cpu)
+  add_test(NAME nsx_paged_memory_tests COMMAND nsx_paged_memory_tests)
+
   add_executable(nsx_memory_budget_tests tests/memory_budget_tests.cpp)
   target_link_libraries(nsx_memory_budget_tests PRIVATE nsx_cpu)
   add_test(NAME nsx_memory_budget_tests COMMAND nsx_memory_budget_tests)
@@ -53,6 +58,7 @@ if(MSVC)
     target_compile_options(nsx_cpu_tests PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(nsx_memory_tests PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(nsx_mmu_tests PRIVATE /W4 /permissive- /EHsc)
+    target_compile_options(nsx_paged_memory_tests PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(nsx_memory_budget_tests PRIVATE /W4 /permissive- /EHsc)
     target_compile_options(nsx_machine_tests PRIVATE /W4 /permissive- /EHsc)
   endif()
@@ -62,6 +68,7 @@ if(MSVC)
     set_property(TARGET nsx_cpu_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     set_property(TARGET nsx_memory_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     set_property(TARGET nsx_mmu_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    set_property(TARGET nsx_paged_memory_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     set_property(TARGET nsx_memory_budget_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     set_property(TARGET nsx_machine_tests PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   endif()
