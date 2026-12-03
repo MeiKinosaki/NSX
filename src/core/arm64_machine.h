@@ -25,10 +25,10 @@ public:
     MachineStepResult Step() noexcept;
     nsx::cpu::Arm64State& State() noexcept;
     const nsx::cpu::Arm64State& State() const noexcept;
-    nsx::memory::Arm64Memory& Memory() noexcept;
+    nsx::memory::PagedArm64Memory& Memory() noexcept;
     nsx::memory::PagedArm64Memory& PagedMemory() noexcept;
     const nsx::memory::PagedArm64Memory& PagedMemory() const noexcept;
-    const nsx::memory::Arm64Memory& Memory() const noexcept;
+    const nsx::memory::PagedArm64Memory& Memory() const noexcept;
     nsx::memory::Arm64Mmu& Mmu() noexcept;
     const nsx::memory::Arm64Mmu& Mmu() const noexcept;
     void EnableMmu(bool enabled, bool unprivileged = false) noexcept;
