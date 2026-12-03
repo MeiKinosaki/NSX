@@ -67,5 +67,14 @@ int main() {
     virtualMachine.State().pc=0x2000;
     assert(virtualMachine.Step()==MachineStepResult::MemoryFault);
     assert(virtualMachine.State().pc==0x2000);
+    // Machine fetch and data writes now allocate sparse pages on demand.
+    nsx::core::MemoryBudget machineBudget(4096);
+    Arm64Machine sparseMachine(1024 * 1024, &machineBudget);
+    assert(sparseMachine.PagedMemory().ResidentPages() == 0);
+    assert(sparseMachine.Memory().Write32(0, 0xD28000A0u));
+    assert(sparseMachine.PagedMemory().ResidentPages() == 1);
+    assert(machineBudget.Snapshot().reservedBytes == 4096);
+    assert(sparseMachine.Step() == MachineStepResult::Executed);
+    assert(sparseMachine.State().x[0] == 5);
     return 0;
 }
