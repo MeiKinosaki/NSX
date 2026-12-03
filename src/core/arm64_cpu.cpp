@@ -3,7 +3,7 @@
 namespace nsx::cpu {
 namespace {
 constexpr std::uint32_t NOP=0xD503201Fu, ADD_MASK=0x1F000000u, ADD_IMM=0x11000000u;
-constexpr std::uint32_t MOV_MASK=0x7F800000u, MOVZ=0x52800000u, BR_MASK=0xFC000000u;
+constexpr std::uint32_t MOV_MASK=0x7F800000u, MOVZ=0x52800000u, MOVK=0x72800000u, BR_MASK=0xFC000000u;
 constexpr std::uint32_t B=0x14000000u, BL=0x94000000u, RET_MASK=0xFFFFFC1Fu, RET=0xD65F0000u;
 constexpr std::uint32_t BR_REG=0xD61F0000u, BCOND_MASK=0xFF000010u, BCOND=0x54000000u;
 constexpr std::uint32_t CB_MASK=0x7E000000u, CBZ=0x34000000u;
@@ -54,6 +54,16 @@ StepResult Arm64Interpreter::Execute(std::uint32_t i) noexcept {
   if(!wide&&hw>1){state_.pc=old;return StepResult::UnsupportedInstruction;}
   auto imm=static_cast<std::uint64_t>((i>>5)&0xFFFFu);
   WriteRegister(state_,i&31u,imm<<(hw*16u),wide,false);return StepResult::Executed;
+ }
+ if((i&MOV_MASK)==MOVK){
+  const bool wide=(i>>31)!=0;const unsigned hw=(i>>21)&3u;
+  if(!wide&&hw>1){state_.pc=old;return StepResult::UnsupportedInstruction;}
+  const unsigned shift=hw*16u;
+  const std::uint64_t laneMask=0xFFFFull<<shift;
+  const std::uint64_t imm=static_cast<std::uint64_t>((i>>5)&0xFFFFu)<<shift;
+  const std::uint64_t prior=ReadRegister(state_,i&31u,wide,false);
+  WriteRegister(state_,i&31u,(prior&~laneMask)|imm,wide,false);
+  return StepResult::Executed;
  }
  if((i&ADD_MASK)==ADD_IMM){
   bool wide=(i>>31)!=0,sub=((i>>30)&1u)!=0,flags=((i>>29)&1u)!=0;
