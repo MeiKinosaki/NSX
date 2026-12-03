@@ -15,7 +15,8 @@ int main(){
  assert(ram.Write8(0x2000,0xAB));
  assert(ram.ResidentPages()==2&&budget.Snapshot().reservedBytes==8192);
  assert(!ram.Write8(0x3000,1));
- assert(ram.Read8(0x3000,*reinterpret_cast<std::uint8_t*>(&value)));
+ std::uint8_t zero=7;
+ assert(ram.Read8(0x3000,zero)&&zero==0);
  ram.Clear();
  assert(ram.ResidentPages()==0&&budget.Snapshot().reservedBytes==0);
  assert(!ram.Read32(1024ull*1024ull*1024ull-2,value));
