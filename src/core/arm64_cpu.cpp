@@ -106,6 +106,41 @@ StepResult Arm64Interpreter::Execute(std::uint32_t i) noexcept {
   if(opc==3u){SetNz(result,wide);state_.c=false;state_.v=false;}
   return StepResult::Executed;
  }
+ if((i&0x1F200000u)==0x0B000000u){
+  const bool wide=(i>>31)!=0, sub=((i>>30)&1u)!=0, flags=((i>>29)&1u)!=0;
+  const unsigned shiftType=(i>>22)&3u, amount=(i>>10)&63u;
+  const unsigned rm=(i>>16)&31u, rn=(i>>5)&31u, rd=i&31u;
+  if(shiftType==3u || (!wide&&amount>=32u) || (wide&&amount>=64u)){
+   state_.pc=old;return StepResult::UnsupportedInstruction;
+  }
+  const std::uint64_t mask=wide?~0ull:0xFFFFFFFFull;
+  const std::uint64_t lhs=ReadRegister(state_,rn,wide,!flags)&mask;
+  std::uint64_t rhs=ReadRegister(state_,rm,wide,false)&mask;
+  if(amount){
+   if(shiftType==0u) rhs=(rhs<<amount)&mask;
+   else if(shiftType==1u) rhs>>=amount;
+   else {
+    const bool negative=wide?((rhs>>63)!=0):((rhs>>31)!=0);
+    rhs>>=amount;
+    if(negative){const unsigned bits=wide?64u:32u;rhs|=(mask<<(bits-amount))&mask;}
+   }
+  }
+  const std::uint64_t result=sub?(lhs-rhs):(lhs+rhs);
+  const std::uint64_t value=result&mask;
+  WriteRegister(state_,rd,value,wide,!flags);
+  if(flags){
+   SetNz(value,wide);
+   if(wide){
+    state_.c=sub?(lhs>=rhs):(result<lhs);
+    state_.v=sub?(((lhs^rhs)&(lhs^result)&(1ull<<63))!=0):(((~(lhs^rhs))&(lhs^result)&(1ull<<63))!=0);
+   }else{
+    const auto a=static_cast<std::uint32_t>(lhs),b=static_cast<std::uint32_t>(rhs),r=static_cast<std::uint32_t>(result);
+    state_.c=sub?(a>=b):(result>0xFFFFFFFFull);
+    state_.v=sub?(((a^b)&(a^r)&0x80000000u)!=0):(((~(a^b))&(a^r)&0x80000000u)!=0);
+   }
+  }
+  return StepResult::Executed;
+ }
  if((i&ADD_MASK)==ADD_IMM){
   bool wide=(i>>31)!=0,sub=((i>>30)&1u)!=0,flags=((i>>29)&1u)!=0;
   unsigned shift=(i>>22)&1u,rn=(i>>5)&31u,rd=i&31u;
