@@ -72,7 +72,7 @@ int main(){
  s.x[24]=100;
  assert(cpu.Execute(0x910014E0u)==StepResult::Executed); // ADD X0, X7? overwritten below
  // Explicit ADD X1, X24, #5.
- assert(cpu.Execute(0x91001601u)==StepResult::Executed);
+ assert(cpu.Execute(0x91001701u)==StepResult::Executed);
  assert(s.x[1]==105);
  s.x[2]=100;
  assert(cpu.Execute(0xF100145Fu)==StepResult::Executed); // CMP X2, #5 (SUBS XZR, X2, #5)
