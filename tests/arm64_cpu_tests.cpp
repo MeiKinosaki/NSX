@@ -32,5 +32,12 @@ int main(){
  s.x[8]=0xFFFFFFFFFFFFFFFFull;
  assert(cpu.Execute(0x72800008u)==StepResult::Executed); // MOVK W8, #0
  assert(s.x[8]==0);
+ // MOVN writes the bitwise inverse of a 16-bit immediate lane.
+ assert(cpu.Execute(0x92800009u)==StepResult::Executed); // MOVN X9, #0
+ assert(s.x[9]==0xFFFFFFFFFFFFFFFFull);
+ assert(cpu.Execute(0x1280000Au)==StepResult::Executed); // MOVN W10, #0
+ assert(s.x[10]==0x00000000FFFFFFFFull);
+ assert(cpu.Execute(0x92A2468Bu)==StepResult::Executed); // MOVN X11, #0x1234, LSL #16
+ assert(s.x[11]==~0x0000000012340000ull);
  return 0;
 }
