@@ -31,7 +31,7 @@ int main(){
  assert(s.x[7]==0x09A9567812340000ull);
  s.x[8]=0xFFFFFFFFFFFFFFFFull;
  assert(cpu.Execute(0x72800008u)==StepResult::Executed); // MOVK W8, #0
- assert(s.x[8]==0);
+ assert(s.x[8]==0x00000000FFFF0000ull);
  // MOVN writes the bitwise inverse of a 16-bit immediate lane.
  assert(cpu.Execute(0x92800009u)==StepResult::Executed); // MOVN X9, #0
  assert(s.x[9]==0xFFFFFFFFFFFFFFFFull);
