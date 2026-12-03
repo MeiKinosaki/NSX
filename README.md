@@ -46,12 +46,12 @@ Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em e
 | GPU/renderer, áudio e controles emulados | Não implementados |
 | Save states, capas e download de metadados | Não implementados |
 | Núcleo ARM64 inicial | Implementação experimental parcial; não compatível ainda com software real do Switch |
-| Testes unitários ARM64 | Criados; aguardando execução automatizada |
+| Testes automatizados do núcleo | 6 executáveis CTest aprovados na revisão `e0402df`; cobertura ainda parcial, sem validar compatibilidade com software real do Switch |
 | Execução de jogos | Não implementada nem comprovada |
 
 ## Arquitetura planejada
 
-A implementação será modular: núcleo, CPU ARM64, memória/MMU, kernel e serviços, GPU/renderer, áudio, sistema de arquivos, carregador, entrada, interface e testes. O núcleo experimental inclui uma região RAM linear, fetch de instruções e um subconjunto de instruções AArch64. A entrada de exceção EL1 é simplificada. Não há ainda SIMD/FP, mapeamento de páginas experimental, interrupções completas ou integração com o sistema do Switch.
+A implementação será modular: núcleo, CPU ARM64, memória/MMU, kernel e serviços, GPU/renderer, áudio, sistema de arquivos, carregador, entrada, interface e testes. O núcleo experimental inclui uma região RAM linear, fetch de instruções e um subconjunto de instruções AArch64. A entrada de exceção EL1 é simplificada. Não há ainda SIMD/FP, interrupções completas ou integração com o sistema do Switch. O mapeamento de páginas e o walker MMU experimental estão descritos nas seções acima.
 
 ## Estabilidade e uso de memória
 
@@ -59,7 +59,7 @@ A frente de redução de travamentos por falta de memória faz parte de todas as
 
 ## Build e validação
 
-O CMake configura o executável Win32 e bibliotecas/testes iniciais do núcleo. A existência dessa configuração não comprova uma compilação bem-sucedida. A build da revisão 0.11.0, a execução manual no Windows, o pacote portátil e testes em hardware com 4 GB de RAM ainda precisam ser validados.
+O CMake configura o executável Win32 e bibliotecas/testes iniciais do núcleo. A existência dessa configuração não comprova uma compilação bem-sucedida. A CI Windows x64 configurou e compilou o projeto e executou os seis testes CTest com sucesso na revisão `e0402df` (3 de dezembro de 2026). O workflow de build também publicou o artefato portátil `NSX-windows-x64`. A execução manual no Windows e testes em hardware com 4 GB de RAM ainda precisam ser validados.
 
 ## Formatos
 
@@ -79,7 +79,7 @@ Consulte [LICENSE](LICENSE).
 
 ## Histórico de versões
 
-- **0.11.0** — escritas escalares de 16/32/64 bits que cruzam páginas preparam as páginas e reservam o orçamento antes de modificar a memória; testes cobrem sucesso, recusa por orçamento insuficiente, leitura cruzada e liberação. Compilação e execução dos testes ainda não comprovadas.
+- **0.11.0** — escritas escalares de 16/32/64 bits que cruzam páginas preparam as páginas e reservam o orçamento antes de modificar a memória; testes cobrem sucesso, recusa por orçamento insuficiente, leitura cruzada e liberação. A CI Windows x64 compilou o projeto e aprovou os seis executáveis de teste na revisão `e0402df`. Testes em hardware real e execução de jogos continuam pendentes.
 
 - **0.10.0** — conecta `PagedArm64Memory` à máquina ARM64. Fetch de instruções e acessos LDR/STR passam a usar RAM esparsa; o orçamento pode ser compartilhado com a máquina. Inclui teste de execução usando uma página residente. Build e execução dos testes ainda não comprovadas.
 
