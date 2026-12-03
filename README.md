@@ -1,8 +1,8 @@
-# NSX 0.8.1 — Nintendo Switch 1 Emulator
+# NSX 0.8.2 — Nintendo Switch 1 Emulator
 
 Emulador independente de Nintendo Switch 1 para Windows 10/11 x64, com foco em eficiência de memória e compatibilidade experimental com computadores modestos.
 
-> **Estado real da versão 0.6.0:** protótipo de interface Win32 e núcleo AArch64 experimental. Há módulos iniciais de memória linear, busca/execução de algumas instruções, operações LDR/STR e desvios. Isso não constitui uma CPU completa, MMU, kernel Horizon ou emulador capaz de executar jogos.
+> **Estado real do protótipo:** protótipo de interface Win32 e núcleo AArch64 experimental. Há módulos iniciais de memória linear, busca/execução de algumas instruções, operações LDR/STR e desvios. Isso não constitui uma CPU completa, MMU, kernel Horizon ou emulador capaz de executar jogos.
 
 ## Objetivos
 
@@ -70,6 +70,8 @@ O usuário deve utilizar somente jogos, firmware e chaves obtidos legalmente de 
 Consulte [LICENSE](LICENSE).
 
 ## Histórico de versões
+
+- **0.8.2** — integra a RAM linear experimental ao `MemoryBudget`: reserva orçamento antes de alocar, libera a reserva no destrutor e adiciona teste de rejeição por orçamento insuficiente e liberação ao destruir. Isso cobre apenas essa RAM, não todas as alocações do processo.
 
 - **0.6.0** — adiciona walker experimental AArch64 de quatro níveis, com suporte inicial a descritores de tabelas, páginas de 4 KiB e blocos, TTBR0 configurável e testes básicos de permissões. Ainda não é uma MMU ARMv8 completa; build/testes pendentes.
 - **0.5.0** — adiciona mapeador MMU experimental por páginas de 4 KiB, permissões R/W/X e operações map/unmap.
