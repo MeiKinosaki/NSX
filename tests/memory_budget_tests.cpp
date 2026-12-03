@@ -26,9 +26,9 @@ int main() {
     assert(thresholds.Snapshot().pressure == MemoryPressure::Normal);
     assert(thresholds.TryReserve(1));
     assert(thresholds.Snapshot().pressure == MemoryPressure::Moderate);
-    thresholds.Release(150);
+    assert(thresholds.TryReserve(150));
     assert(thresholds.Snapshot().pressure == MemoryPressure::High);
-    thresholds.Release(1);
+    thresholds.Release(100);
     assert(thresholds.Snapshot().pressure == MemoryPressure::Moderate);
 
     // Large budgets must not overflow while calculating 75%/90% thresholds.
