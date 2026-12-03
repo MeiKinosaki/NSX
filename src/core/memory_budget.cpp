@@ -20,9 +20,12 @@ MemoryBudgetSnapshot MemoryBudget::Snapshot() const noexcept {
  MemoryBudgetSnapshot s{budgetBytes_,reservedBytes_,peakBytes_,MemoryPressure::Normal};
  if(budgetBytes_==0 || reservedBytes_>=budgetBytes_) s.pressure=MemoryPressure::Critical;
  else {
-  const auto percent=(reservedBytes_*100)/budgetBytes_;
-  if(percent>=90)s.pressure=MemoryPressure::High;
-  else if(percent>=75)s.pressure=MemoryPressure::Moderate;
+  // Compare against rounded-up thresholds without multiplying reservedBytes_
+  // by 100, which could overflow for large size_t budgets.
+  const auto highThreshold=budgetBytes_-budgetBytes_/10;
+  const auto moderateThreshold=budgetBytes_-budgetBytes_/4;
+  if(reservedBytes_>=highThreshold)s.pressure=MemoryPressure::High;
+  else if(reservedBytes_>=moderateThreshold)s.pressure=MemoryPressure::Moderate;
  }
  return s;
 }
