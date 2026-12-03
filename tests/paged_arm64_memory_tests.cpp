@@ -30,6 +30,16 @@ int main(){
  assert(!ram.Write8(12288,1));
  assert(!ram.Read32(1024ull*1024ull*1024ull-2,value));
 
+ // A write spanning two completely absent pages reserves both before mutation.
+ nsx::core::MemoryBudget pairBudget(8192);
+ nsx::memory::PagedArm64Memory pairRam(8192,&pairBudget);
+ assert(pairRam.Write64(4092,0x8877665544332211ull));
+ std::uint64_t wide=0;
+ assert(pairRam.Read64(4092,wide)&&wide==0x8877665544332211ull);
+ assert(pairRam.ResidentPages()==2&&pairBudget.Snapshot().reservedBytes==8192);
+ pairRam.Clear();
+ assert(pairBudget.Snapshot().reservedBytes==0);
+
  // Reads spanning an absent page return zero without allocating it.
  nsx::core::MemoryBudget readBudget(4096);
  nsx::memory::PagedArm64Memory readRam(8192,&readBudget);
