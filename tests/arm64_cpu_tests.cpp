@@ -32,6 +32,26 @@ int main(){
  s.x[8]=0xFFFFFFFFFFFFFFFFull;
  assert(cpu.Execute(0x72800008u)==StepResult::Executed); // MOVK W8, #0
  assert(s.x[8]==0x00000000FFFF0000ull);
+ // Logical shifted-register instructions: AND, ORR, EOR and ANDS.
+ s.x[12]=0xF0F0F0F0F0F0F0F0ull; s.x[13]=0x0FF00FF00FF00FF0ull;
+ assert(cpu.Execute(0x8A0D018Cu)==StepResult::Executed); // AND X12, X12, X13
+ assert(s.x[12]==0x00F000F000F000F0ull);
+ s.x[14]=0x1234; s.x[15]=0x00FF;
+ assert(cpu.Execute(0xAA0F01CEu)==StepResult::Executed); // ORR X14, X14, X15
+ assert(s.x[14]==0x12FF);
+ s.x[16]=0xFFFF; s.x[17]=0x0FF0;
+ assert(cpu.Execute(0xCA110210u)==StepResult::Executed); // EOR X16, X16, X17
+ assert(s.x[16]==0xF00F);
+ s.x[18]=0x8000000000000000ull; s.x[19]=0;
+ s.n=false; s.z=false; s.c=true; s.v=true;
+ assert(cpu.Execute(0xEA130252u)==StepResult::Executed); // ANDS X18, X18, X19
+ assert(s.x[18]==0 && !s.n && s.z && !s.c && !s.v);
+ s.x[20]=3; s.x[21]=0;
+ assert(cpu.Execute(0x8A150694u)==StepResult::Executed); // AND X20, X20, X21, LSL #1
+ assert(s.x[20]==0);
+ s.x[22]=0xFFFFFFFFFFFFFFFFull; s.x[23]=1;
+ assert(cpu.Execute(0x0A1702D6u)==StepResult::Executed); // AND W22, W22, W23
+ assert(s.x[22]==1);
  // MOVN writes the bitwise inverse of a 16-bit immediate lane.
  assert(cpu.Execute(0x92800009u)==StepResult::Executed); // MOVN X9, #0
  assert(s.x[9]==0xFFFFFFFFFFFFFFFFull);
