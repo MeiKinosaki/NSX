@@ -33,7 +33,13 @@ int main(){
  assert(userExec.ok&&userExec.physicalAddress==0x50234);
  auto absent=mmu.Walk(0x4000000000ull,AccessType::Read);
  assert(!absent.ok);
- assert(mmu.TlbEntryCount()>0);\n // Updating a descriptor invalidates cached translations.\n assert(mmu.WriteTableEntry(0x13000,1,0x60000|3ull|(1ull<<6)));\n auto updated=mmu.Walk(0x1234,AccessType::Read,true);\n assert(updated.ok&&updated.physicalAddress==0x60234);\n assert(mmu.TlbEntryCount()>0);\n assert(mmu.WriteTableEntry(0x12000,1,0x800000|1ull)); // L2 2 MiB block
+ assert(mmu.TlbEntryCount()>0);
+ // Updating a descriptor invalidates cached translations.
+ assert(mmu.WriteTableEntry(0x13000,1,0x60000|3ull|(1ull<<6)));
+ auto updated=mmu.Walk(0x1234,AccessType::Read,true);
+ assert(updated.ok&&updated.physicalAddress==0x60234);
+ assert(mmu.TlbEntryCount()>0);
+ assert(mmu.WriteTableEntry(0x12000,1,0x800000|1ull)); // L2 2 MiB block
  auto block=mmu.Walk((1ull<<21)+0x1234,AccessType::Read);
  assert(block.ok&&block.physicalAddress==0x801234);
  mmu.InvalidateAll(); assert(mmu.MappingCount()==0&&mmu.Ttbr0()==0);
