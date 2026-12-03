@@ -114,7 +114,7 @@ StepResult Arm64Interpreter::Execute(std::uint32_t i) noexcept {
    state_.pc=old;return StepResult::UnsupportedInstruction;
   }
   const std::uint64_t mask=wide?~0ull:0xFFFFFFFFull;
-  const std::uint64_t lhs=ReadRegister(state_,rn,wide,!flags)&mask;
+  const std::uint64_t lhs=ReadRegister(state_,rn,wide,false)&mask;
   std::uint64_t rhs=ReadRegister(state_,rm,wide,false)&mask;
   if(amount){
    if(shiftType==0u) rhs=(rhs<<amount)&mask;
@@ -127,7 +127,7 @@ StepResult Arm64Interpreter::Execute(std::uint32_t i) noexcept {
   }
   const std::uint64_t result=sub?(lhs-rhs):(lhs+rhs);
   const std::uint64_t value=result&mask;
-  WriteRegister(state_,rd,value,wide,!flags);
+  WriteRegister(state_,rd,value,wide,false);
   if(flags){
    SetNz(value,wide);
    if(wide){
