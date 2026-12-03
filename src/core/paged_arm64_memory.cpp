@@ -81,5 +81,5 @@ bool PagedArm64Memory::Write32(std::uint64_t a,std::uint32_t v)noexcept{
 bool PagedArm64Memory::Write64(std::uint64_t a,std::uint64_t v)noexcept{
  if(!EnsureRange(a,8))return false;for(unsigned n=0;n<8;++n){auto*p=pages_.find((a+n)/PageSize)->second.get();(*p)[static_cast<std::size_t>((a+n)%PageSize)]=static_cast<std::uint8_t>(v>>(n*8u));}return true;
 }
-void PagedArm64Memory::Clear()noexcept{const auto count=pages_.size();pages_.clear();if(budget_&&count)budget_->Release(count*PageSize);}
+void PagedArm64Memory::Clear()noexcept{const auto bytes=ResidentBytes();pages_.clear();if(budget_&&bytes)budget_->Release(bytes);}
 } // namespace nsx::memory
