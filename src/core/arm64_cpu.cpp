@@ -145,7 +145,7 @@ StepResult Arm64Interpreter::Execute(std::uint32_t i) noexcept {
   bool wide=(i>>31)!=0,sub=((i>>30)&1u)!=0,flags=((i>>29)&1u)!=0;
   unsigned shift=(i>>22)&1u,rn=(i>>5)&31u,rd=i&31u;
   std::uint64_t rhs=static_cast<std::uint64_t>((i>>10)&0xFFFu)<<(shift?12u:0u);
-  std::uint64_t lhs=ReadRegister(state_,rn,wide,!flags),res=sub?lhs-rhs:lhs+rhs;
+  std::uint64_t lhs=ReadRegister(state_,rn,wide,true),res=sub?lhs-rhs:lhs+rhs;
   std::uint64_t val=wide?res:static_cast<std::uint32_t>(res);
   WriteRegister(state_,rd,val,wide,!flags);
   if(flags){SetNz(val,wide);if(wide){
