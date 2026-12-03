@@ -30,6 +30,7 @@ public:
 private:
  using Page=std::array<std::uint8_t,PageSize>;
  bool Valid(std::uint64_t address,std::size_t length) const noexcept;
+ bool EnsureRange(std::uint64_t address,std::size_t length) noexcept;
  Page* GetOrCreate(std::uint64_t pageIndex) noexcept;
  const Page* Find(std::uint64_t pageIndex) const noexcept;
  std::uint64_t guestSize_=0;
