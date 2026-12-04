@@ -70,8 +70,7 @@ int main(){
  assert(s.x[12]==10);
  // ADD/SUB immediate forms, including CMP/CMN aliases and SP handling.
  s.x[24]=100;
- assert(cpu.Execute(0x910014E0u)==StepResult::Executed); // ADD X0, X7? overwritten below
- // Explicit ADD X1, X24, #5.
+ // ADD X1, X24, #5.
  assert(cpu.Execute(0x91001701u)==StepResult::Executed);
  assert(s.x[1]==105);
  s.x[2]=100;
@@ -83,6 +82,29 @@ int main(){
  s.sp=0x1000;
  assert(cpu.Execute(0x9100143Fu)==StepResult::Executed); // ADD SP, X1, #5
  assert(s.sp==110);
+ // ADD immediate shifted by 12 and 32-bit arithmetic.
+ assert(cpu.Execute(0x91401720u)==StepResult::Executed); // ADD X0, X25, #5, LSL #12
+ assert(s.x[0]==20480);
+ s.x[26]=0xFFFFFFFFull;
+ assert(cpu.Execute(0x11000400u)==StepResult::Executed); // ADD W0, W0, #1
+ assert(s.x[0]==0);
+ // ADD from SP is legal; arithmetic flag forms use XZR/WZR for Rd=31.
+ s.sp=0x2000;
+ assert(cpu.Execute(0x910017E0u)==StepResult::Executed); // ADD X0, SP, #5
+ assert(s.x[0]==0x2005);
+ // ADC/ADCS/SBC/SBCS with carry and borrow propagation.
+ s.x[1]=10; s.x[2]=7; s.c=true;
+ assert(cpu.Execute(0x9A020020u)==StepResult::Executed); // ADC X0, X1, X2
+ assert(s.x[0]==18);
+ s.x[1]=0xFFFFFFFFFFFFFFFFull; s.x[2]=0; s.c=true;
+ assert(cpu.Execute(0xBA020020u)==StepResult::Executed); // ADCS X0, X1, X2
+ assert(s.x[0]==0 && s.z && s.c && !s.v);
+ s.x[1]=10; s.x[2]=3; s.c=true;
+ assert(cpu.Execute(0xDA020020u)==StepResult::Executed); // SBC X0, X1, X2
+ assert(s.x[0]==7);
+ s.x[1]=0; s.x[2]=0; s.c=false;
+ assert(cpu.Execute(0xFA020020u)==StepResult::Executed); // SBCS X0, X1, X2
+ assert(s.x[0]==0xFFFFFFFFFFFFFFFFull && s.n && !s.z && !s.c && !s.v);
  // MOVN writes the bitwise inverse of a 16-bit immediate lane.
  assert(cpu.Execute(0x92800009u)==StepResult::Executed); // MOVN X9, #0
  assert(s.x[9]==0xFFFFFFFFFFFFFFFFull);
