@@ -141,6 +141,29 @@ StepResult Arm64Interpreter::Execute(std::uint32_t i) noexcept {
   }
   return StepResult::Executed;
  }
+ // ADC/ADCS/SBC/SBCS: add/subtract with carry.
+ if((i&0x1FE0FC00u)==0x1A000000u){
+  const bool wide=(i>>31)!=0, sub=((i>>30)&1u)!=0, flags=((i>>29)&1u)!=0;
+  const unsigned rm=(i>>16)&31u,rn=(i>>5)&31u,rd=i&31u;
+  const std::uint64_t mask=wide?~0ull:0xFFFFFFFFull;
+  const unsigned bits=wide?64u:32u;
+  const std::uint64_t sign=std::uint64_t{1}<<(bits-1);
+  const std::uint64_t lhs=ReadRegister(state_,rn,wide,false)&mask;
+  const std::uint64_t rhs=ReadRegister(state_,rm,wide,false)&mask;
+  const std::uint64_t operand2=sub?(~rhs&mask):rhs;
+  const std::uint64_t carryIn=state_.c?1u:0u;
+  const std::uint64_t partial=(lhs+operand2)&mask;
+  const bool carry1=partial<lhs;
+  const std::uint64_t result=(partial+carryIn)&mask;
+  const bool carry2=result<partial;
+  WriteRegister(state_,rd,result,wide,false);
+  if(flags){
+   SetNz(result,wide);
+   state_.c=carry1||carry2;
+   state_.v=((~(lhs^operand2)&(lhs^result)&sign)!=0);
+  }
+  return StepResult::Executed;
+ }
  if((i&ADD_MASK)==ADD_IMM){
   bool wide=(i>>31)!=0,sub=((i>>30)&1u)!=0,flags=((i>>29)&1u)!=0;
   unsigned shift=(i>>22)&1u,rn=(i>>5)&31u,rd=i&31u;
